@@ -2,7 +2,6 @@ package com.quanlynhakhoa.view.dieutri;
 
 import com.quanlynhakhoa.controller.dieutri.KeHoachDieuTriController;
 import com.quanlynhakhoa.security.DesktopSession;
-import com.quanlynhakhoa.service.lichhen.LichHenService;
 import com.quanlynhakhoa.service.dieutri.KeHoachDieuTriService;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
@@ -71,7 +70,7 @@ public final class KeHoachDieuTriPanel extends JPanel {
         add(split,BorderLayout.CENTER);
         plans.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         details.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
-        new KeHoachDieuTriController(this, new KeHoachDieuTriService(session), new LichHenService(session));
+        new KeHoachDieuTriController(this, new KeHoachDieuTriService(session));
     }
 
     public JButton approve() { return approve; }
@@ -165,8 +164,6 @@ public final class KeHoachDieuTriPanel extends JPanel {
     public DefaultTableModel planModel() { return planModel; }
     public JTable plans() { return plans; }
     public JTable details() { return details; }
-    public JButton rescheduleStep() { return rescheduleStep; }
-    public JButton bookFollowUp() { return bookFollowUp; }
     public JButton refresh() { return refresh; }
     public JTextField serviceId() { return serviceId; }
     public JTextField stepNote() { return stepNote; }

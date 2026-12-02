@@ -42,7 +42,8 @@ public final class R4MainNavigationSelfTest {
         DieuHuongChinh reception = new DieuHuongChinh(session(VaiTroHeThong.RECEPTIONIST));
         check(reception.availableModules().equals(List.of(
                 Module.HOME, Module.PATIENTS, Module.APPOINTMENTS, Module.BILLING,
-                Module.MY_SCHEDULE, Module.DEBTS, Module.PAYMENTS, Module.RECEPTION)));
+                Module.MY_SCHEDULE, Module.DEBTS, Module.PAYMENTS, Module.RECEPTION,
+                Module.SHIFT_HANDOVERS, Module.STAFF_REVIEWS)));
         reception.select(Module.PATIENTS);
         check(reception.selected() == Module.PATIENTS);
         reception.select(Module.BILLING);
@@ -59,7 +60,8 @@ public final class R4MainNavigationSelfTest {
         DieuHuongChinh doctor = new DieuHuongChinh(session(VaiTroHeThong.DOCTOR));
         check(doctor.availableModules().equals(List.of(
                 Module.HOME, Module.PATIENTS, Module.MEDICAL_RECORDS,
-                Module.EXAMINATIONS, Module.TREATMENT_PLANS, Module.SUPPLY_REQUESTS, Module.MY_SCHEDULE)));
+                Module.EXAMINATIONS, Module.TREATMENT_PLANS, Module.SUPPLY_REQUESTS, Module.MY_SCHEDULE,
+                Module.SHIFT_HANDOVERS, Module.STAFF_REVIEWS)));
         doctor.select(Module.TREATMENT_PLANS);
         check(doctor.selected() == Module.TREATMENT_PLANS);
         doctor.select(Module.MEDICAL_RECORDS);
@@ -68,7 +70,8 @@ public final class R4MainNavigationSelfTest {
 
         DieuHuongChinh nurse = new DieuHuongChinh(session(VaiTroHeThong.NURSE));
         check(nurse.availableModules().equals(List.of(
-                Module.HOME, Module.SUPPLY_REQUESTS, Module.MY_SCHEDULE, Module.EMERGENCY_KIT)));
+                Module.HOME, Module.SUPPLY_REQUESTS, Module.MY_SCHEDULE, Module.EMERGENCY_KIT,
+                Module.SHIFT_HANDOVERS, Module.STAFF_REVIEWS)));
         for (Module module : Module.values()) {
             if (!nurse.availableModules().contains(module)) denied(() -> nurse.select(module));
         }
@@ -76,11 +79,13 @@ public final class R4MainNavigationSelfTest {
         check(manager.availableModules().equals(List.of(
                 Module.HOME, Module.BILLING, Module.WORKFORCE,
                 Module.ACCOUNTS, Module.ROLES, Module.AUDIT,
-                Module.SERVICE_CATALOG, Module.MY_SCHEDULE, Module.SERVICES, Module.DEBTS, Module.INVOICE_CANCELLATIONS, Module.SHIFT_ASSIGNMENTS, Module.REVENUE_REPORTS)));
+                Module.SERVICE_CATALOG, Module.MY_SCHEDULE, Module.SERVICES, Module.DEBTS, Module.INVOICE_CANCELLATIONS,
+                Module.SHIFT_ASSIGNMENTS, Module.SHIFT_HANDOVERS, Module.STAFF_REVIEWS, Module.REVENUE_REPORTS)));
         manager.select(Module.WORKFORCE);
         denied(() -> manager.select(Module.INVENTORY));
         DieuHuongChinh inventory = new DieuHuongChinh(session(VaiTroHeThong.INVENTORY_MANAGER));
-        check(inventory.availableModules().equals(List.of(Module.HOME, Module.INVENTORY, Module.MY_SCHEDULE)));
+        check(inventory.availableModules().equals(List.of(Module.HOME, Module.INVENTORY, Module.MY_SCHEDULE,
+                Module.SHIFT_HANDOVERS, Module.STAFF_REVIEWS)));
         inventory.select(Module.INVENTORY);
         denied(() -> inventory.select(Module.BILLING));
         boolean nullRejected = false;

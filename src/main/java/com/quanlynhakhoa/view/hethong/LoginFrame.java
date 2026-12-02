@@ -310,6 +310,7 @@ public final class LoginFrame extends JFrame {
                     lblTrangThai.setText("Không thể hoàn tất đăng nhập.");
                 } catch (ExecutionException | CancellationException ex) {
                     // Do not surface JDBC internals or credentials in UI / console.
+                    ex.printStackTrace();
 
                     lblTrangThai.setText("Không thể kết nối hoặc xác thực. Kiểm tra cấu hình cơ sở dữ liệu.");
                 }

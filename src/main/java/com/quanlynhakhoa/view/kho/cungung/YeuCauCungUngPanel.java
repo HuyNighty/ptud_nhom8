@@ -3,6 +3,8 @@ package com.quanlynhakhoa.view.kho.cungung;
 import com.quanlynhakhoa.controller.kho.cungung.YeuCauCungUngController;
 import com.quanlynhakhoa.security.DesktopSession;
 import com.quanlynhakhoa.service.kho.cungung.YeuCauCungUngService;
+import com.quanlynhakhoa.view.hethong.AppTheme;
+import com.quanlynhakhoa.view.kho.KhoGiaoDien;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import javax.swing.JButton;
@@ -14,6 +16,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 
 /** Requester mode is registered for SUPPLY_REQUEST; manager mode is embedded in inventory workflow. */
@@ -44,10 +47,16 @@ public final class YeuCauCungUngPanel extends JPanel {
         this.cheDoQuanLy = managerMode;
         YeuCauCungUngService service = new YeuCauCungUngService(session);
         if (managerMode && !service.canManage()) throw new SecurityException("Màn hình xử lý yêu cầu chỉ dành cho quản lý kho.");
-        setLayout(new BorderLayout());
+        setLayout(new BorderLayout(0, 12));
+        setBackground(AppTheme.BACKGROUND);
+        setBorder(new EmptyBorder(24, 26, 20, 26));
+        add(KhoGiaoDien.header("Yêu cầu cấp phát", managerMode
+                ? "Duyệt yêu cầu nội bộ, cấp phát và theo dõi mặt hàng đã xuất."
+                : "Tạo yêu cầu thuốc hoặc vật tư và theo dõi trạng thái xử lý."), BorderLayout.NORTH);
         if (managerMode) {
             add(buildManager(), BorderLayout.CENTER);
         } else {
+            KhoGiaoDien.styleTabs(tabs);
             tabs.addTab("Tạo yêu cầu", buildCreate());
             tabs.addTab("Theo dõi yêu cầu", buildMine());
             add(tabs, BorderLayout.CENTER);
