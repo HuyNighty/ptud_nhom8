@@ -6,6 +6,7 @@ import com.quanlynhakhoa.security.DesktopSession;
 import com.quanlynhakhoa.enums.Quyen;
 import com.quanlynhakhoa.security.RolePermissionPolicy;
 import com.quanlynhakhoa.dao.kho.quytrinh.QuyTrinhKhoDao;
+import com.quanlynhakhoa.dao.kho.quytrinh.TraNhaCungCapDao;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -17,6 +18,40 @@ public final class QuyTrinhKhoService {
     private final DesktopSession session;
     private final AuthorizationService authorization = new AuthorizationService(new RolePermissionPolicy());
     private final QuyTrinhKhoDao dao = new QuyTrinhKhoDao();
+
+    private final TraNhaCungCapDao traNhaCungCap = new TraNhaCungCapDao();
+
+    public List<Object[]> nhaCungCapTraHang() throws SQLException {
+        authorization.require(session, Quyen.INVENTORY_READ);
+        return traNhaCungCap.suppliers();
+    }
+
+    public List<Object[]> loNhapTuNhaCungCap(String supplier) throws SQLException {
+        authorization.require(session, Quyen.INVENTORY_READ);
+        checkCode(supplier, "Mã nhà cung cấp");
+        return traNhaCungCap.lots(norm(supplier));
+    }
+
+    public List<Object[]> lichSuTraNhaCungCap() throws SQLException {
+        authorization.require(session, Quyen.INVENTORY_READ);
+        return traNhaCungCap.history();
+    }
+
+    public void traNhaCungCap(String id, String supplier, String receipt, String lot, int quantity,
+                              String reason) throws SQLException {
+        authorization.require(session, Quyen.INVENTORY_MANAGE);
+        checkCode(id, "Mã phiếu trả");
+        checkCode(supplier, "Mã nhà cung cấp");
+        checkCode(receipt, "Mã phiếu nhập gốc");
+        checkCode(lot, "Mã lô");
+        if (quantity <= 0) throw new IllegalArgumentException("Số lượng trả phải lớn hơn 0.");
+        required(reason, 300, "Lý do trả");
+        transaction(con -> {
+            authorization.requireCurrent(session, Quyen.INVENTORY_MANAGE, con);
+            traNhaCungCap.save(con, session.accountId(), norm(id), norm(supplier), norm(receipt),
+                    norm(lot), quantity, reason.trim());
+        });
+    }
 
     public QuyTrinhKhoService(DesktopSession session) {
         if (session == null) throw new IllegalArgumentException("Cần phiên đăng nhập.");
@@ -36,6 +71,51 @@ public final class QuyTrinhKhoService {
     public List<Object[]> danhSachKiemKe() throws SQLException {
         authorization.require(session, Quyen.INVENTORY_READ);
         return dao.danhSachKiemKe();
+    }
+
+    public List<Object[]> timPhieuXuatGoc(String tuKhoa) throws SQLException {
+        authorization.require(session, Quyen.INVENTORY_READ);
+        String maPhieu = norm(tuKhoa);
+        if (!maPhieu.isEmpty()) checkCode(maPhieu, "Mã phiếu xuất");
+        return dao.timPhieuXuatGoc(maPhieu);
+    }
+
+    public List<Object[]> loCoTheHoanTra(String maXuat) throws SQLException {
+        authorization.require(session, Quyen.INVENTORY_READ);
+        checkCode(maXuat, "Mã phiếu xuất");
+        return dao.loCoTheHoanTra(maXuat);
+    }
+
+    public List<Object[]> danhSachHoanTra() throws SQLException {
+        authorization.require(session, Quyen.INVENTORY_READ);
+        return dao.danhSachHoanTra();
+    }
+
+    public List<Object[]> chiTietHoanTra(String maPhieu) throws SQLException {
+        authorization.require(session, Quyen.INVENTORY_READ);
+        checkCode(maPhieu, "Mã phiếu hoàn trả");
+        return dao.chiTietHoanTra(maPhieu);
+    }
+
+    public boolean coQuyenHoanTra() {
+        return authorization.can(session, Quyen.INVENTORY_MANAGE);
+    }
+
+    public void hoanTra(String maPhieu, String maXuat, String maLo, int soLuong, String lyDo,
+                        boolean nguyenNiemPhongVaKhongHuHong) throws SQLException {
+        authorization.require(session, Quyen.INVENTORY_MANAGE);
+        checkCode(maPhieu, "Mã phiếu hoàn trả");
+        checkCode(maXuat, "Mã phiếu xuất gốc");
+        checkCode(maLo, "Mã lô");
+        if (soLuong <= 0) throw new IllegalArgumentException("Số lượng hoàn trả phải lớn hơn 0.");
+        required(lyDo, 300, "Lý do hoàn trả");
+        if (!nguyenNiemPhongVaKhongHuHong) {
+            throw new IllegalArgumentException("Chỉ nhận hàng còn nguyên niêm phong và không hư hỏng. Vui lòng xác nhận đã kiểm tra.");
+        }
+        transaction(con -> {
+            authorization.requireCurrent(session, Quyen.INVENTORY_MANAGE, con);
+            dao.taoPhieuHoanTra(con, session.accountId(), norm(maPhieu), maXuat, maLo, soLuong, lyDo.trim());
+        });
     }
 
     public void taoPhieuNhap(String maPhieu, String maLo, String soLo, String maNcc, String loaiHang,
@@ -77,6 +157,15 @@ public final class QuyTrinhKhoService {
         authorization.require(session, Quyen.INVENTORY_MANAGE);
         checkCode(maPhieu, "Mã phiếu kiểm kê");
         transaction(con -> dao.duyetKiemKe(con, session.accountId(), norm(maPhieu)));
+    }
+
+    public void guiHuy(String id, String lot, String type, int quantity, String reason) throws SQLException {
+        authorization.require(session, Quyen.INVENTORY_MANAGE);
+        checkCode(id, "Mã phiếu hủy");
+        checkCode(lot, "Mã lô");
+        required(reason, 500, "Lý do");
+        if (quantity <= 0) throw new IllegalArgumentException("Số lượng hủy phải lớn hơn 0.");
+        transaction(con -> dao.taoYeuCauHuy(con, session.accountId(), norm(id), norm(lot), type, quantity, reason.trim()));
     }
 
     public void tuChoiKiemKe(String maPhieu, String reason) throws SQLException {

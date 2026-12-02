@@ -68,7 +68,7 @@ public final class ThuocPanel extends JPanel {
         north.add(toolbar, BorderLayout.SOUTH);
         add(north, BorderLayout.NORTH);
 
-        String[] columns = {"Mã thuốc", "Tên thuốc", "Hàm lượng", "Đơn vị", "Tồn kho", "Định mức", "Mức tồn", "Hạn gần nhất", "Đã đặt", "Giá bán (VND)"};
+        String[] columns = {"Mã thuốc", "Tên thuốc", "Hàm lượng", "Đơn vị", "Tồn khả dụng", "Định mức", "Mức tồn", "Hạn gần nhất", "Đã đặt", "Giá bán (VND)"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override public boolean isCellEditable(int row, int column) { return false; }
         };

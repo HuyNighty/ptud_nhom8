@@ -61,6 +61,10 @@ public final class TeamM1Permissions {
             new CapQuyenBang("VatTu", "SELECT, INSERT, UPDATE"),
             new CapQuyenBang("NhaCungCap", "SELECT, INSERT, UPDATE"),
             new CapQuyenBang("LoHang", "SELECT"),
+            new CapQuyenBang("ThamSoHeThong", "SELECT"),
+            new CapQuyenBang("DanhMucCapCuu", "SELECT"),
+            new CapQuyenBang("KiemTraCapCuu", "SELECT, INSERT"),
+            new CapQuyenBang("ChiTietKiemTraCapCuu", "SELECT, INSERT"),
             new CapQuyenBang("HoaDon", "SELECT"),
             new CapQuyenBang("ChiTietHoaDon", "SELECT"),
             new CapQuyenBang("ThanhToan", "SELECT"),
@@ -101,8 +105,8 @@ public final class TeamM1Permissions {
         try (Statement statement = admin.createStatement();
              ResultSet rs = statement.executeQuery(
                      "SELECT COUNT(*) FROM sys.tables WHERE schema_id = SCHEMA_ID(N'dbo')")) {
-            if (!rs.next() || rs.getInt(1) != 43) {
-                throw new SQLException("Expected V1-V8 schema (43 dbo tables) before granting M1 permissions");
+            if (!rs.next() || rs.getInt(1) < 43) {
+                throw new SQLException("Expected V1-V8 baseline tables before granting M1 permissions");
             }
         }
         try (PreparedStatement statement = admin.prepareStatement("""

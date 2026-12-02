@@ -1,5 +1,6 @@
 package com.quanlynhakhoa.entity;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -22,8 +23,20 @@ public final class BanGiaoCa {
     private final String maTaiKhoanHuy;
     private final LocalDateTime thoiGianHuy;
     private final String lyDoHuy;
+    private final BigDecimal tienMatDuKien;
+    private final BigDecimal tienMatThucDem;
 
     public BanGiaoCa(String maBanGiao, LocalDateTime thoiGian, String noiDung, String trangThai, LocalDate ngay, String maNguoiGiao, String maNguoiNhan, String maCaGiao, String maCaNhan, boolean coChenhLech, String maTaiKhoanTao, String maTaiKhoanXacNhan, LocalDateTime thoiGianXacNhan, String ghiChuXacNhan, String maTaiKhoanHuy, LocalDateTime thoiGianHuy, String lyDoHuy) {
+        this(maBanGiao, thoiGian, noiDung, trangThai, ngay, maNguoiGiao, maNguoiNhan, maCaGiao, maCaNhan,
+                coChenhLech, maTaiKhoanTao, maTaiKhoanXacNhan, thoiGianXacNhan, ghiChuXacNhan,
+                maTaiKhoanHuy, thoiGianHuy, lyDoHuy, null, null);
+    }
+
+    public BanGiaoCa(String maBanGiao, LocalDateTime thoiGian, String noiDung, String trangThai, LocalDate ngay,
+                     String maNguoiGiao, String maNguoiNhan, String maCaGiao, String maCaNhan, boolean coChenhLech,
+                     String maTaiKhoanTao, String maTaiKhoanXacNhan, LocalDateTime thoiGianXacNhan, String ghiChuXacNhan,
+                     String maTaiKhoanHuy, LocalDateTime thoiGianHuy, String lyDoHuy,
+                     BigDecimal tienMatDuKien, BigDecimal tienMatThucDem) {
         this.maBanGiao = maBanGiao;
         this.thoiGian = thoiGian;
         this.noiDung = noiDung;
@@ -41,6 +54,8 @@ public final class BanGiaoCa {
         this.maTaiKhoanHuy = maTaiKhoanHuy;
         this.thoiGianHuy = thoiGianHuy;
         this.lyDoHuy = lyDoHuy;
+        this.tienMatDuKien = tienMatDuKien;
+        this.tienMatThucDem = tienMatThucDem;
     }
 
     public String getMaBanGiao() { return maBanGiao; }
@@ -60,4 +75,9 @@ public final class BanGiaoCa {
     public String getMaTaiKhoanHuy() { return maTaiKhoanHuy; }
     public LocalDateTime getThoiGianHuy() { return thoiGianHuy; }
     public String getLyDoHuy() { return lyDoHuy; }
+    public BigDecimal getTienMatDuKien() { return tienMatDuKien; }
+    public BigDecimal getTienMatThucDem() { return tienMatThucDem; }
+    public BigDecimal getChenhLechTienMat() {
+        return tienMatDuKien == null || tienMatThucDem == null ? null : tienMatThucDem.subtract(tienMatDuKien);
+    }
 }

@@ -59,6 +59,19 @@ public final class ShiftJdbcDouble {
                 events.add(sql);
                 if(sql.startsWith("INSERT INTO dbo.CaLamViec"))return 1;
                 if(sql.startsWith("INSERT INTO dbo.PhanCong")){var r=assignment((String)params.get(1),(String)params.get(2),"CHO_HIEU_LUC");r.put("maCa",params.get(3));r.put("ngayLam",params.get(4));r.put("nhiemVu",params.get(5));local.add(r);return 1;}
+                if (sql.startsWith("UPDATE p SET trangThai=?")) {
+                    if (!sql.contains("a.maTaiKhoan=?") || !"ACCOUNT1".equals(params.get(3))) return 0;
+                    for (var row : local) {
+                        if (row.get("maPhanCong").equals(params.get(2))
+                                && row.get("maNhanVien").equals(linkedEmployee)
+                                && row.get("trangThai").equals(params.get(4))
+                                && (!sql.contains("p.ngayLam=?") || row.get("ngayLam").equals(params.get(5)))) {
+                            row.put("trangThai", params.get(1));
+                            return 1;
+                        }
+                    }
+                    return 0;
+                }
                 if(sql.startsWith("UPDATE dbo.PhanCong")){
                     if(cancelAffectedRows!=null)return cancelAffectedRows;
                     if(concurrentCancelState!=null){

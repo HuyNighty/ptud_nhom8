@@ -28,6 +28,9 @@ public final class LichLamViecPanel extends JPanel implements RefreshableFeature
     private final JTextField tuNgay=new JTextField(10),denNgay=new JTextField(10),tuKhoa=new JTextField(14);
     private final JComboBox<NhanVienChon> nhanVien=new JComboBox<>();
     private final JButton btnTruoc=new JButton("‹ Tuần trước"),btnTiep=new JButton("Tuần sau ›"),btnHomNay=new JButton("Tuần này"),btnLamMoi=new JButton("Làm mới"),btnTao=new JButton("+ Thêm phân công"),btnHuy=new JButton("Hủy phân công"),chiTiet=new JButton("Xem chi tiết");
+    private final JButton btnSuaCa = new JButton("Sửa giờ ca");
+    private final JButton btnBatDau = new JButton("Bắt đầu nhiệm vụ");
+    private final JButton btnHoanThanh = new JButton("Hoàn thành nhiệm vụ");
     private final JLabel trangThai=new JLabel("Chưa tải dữ liệu");
     private final Rows model=new Rows();
     private final JTable table=new JTable(model);
@@ -63,12 +66,15 @@ public final class LichLamViecPanel extends JPanel implements RefreshableFeature
         body.add(tools,BorderLayout.NORTH);
         table.setRowHeight(32);table.setAutoCreateRowSorter(true);table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);table.setFillsViewportHeight(true);table.getTableHeader().setReorderingAllowed(false);
         JScrollPane scroll=new JScrollPane(table);scroll.setColumnHeaderView(table.getTableHeader());body.add(scroll,BorderLayout.CENTER);
-        JPanel actions=new JPanel(new FlowLayout(FlowLayout.LEFT));actions.setOpaque(false);actions.add(chiTiet);if(management)actions.add(btnHuy);body.add(actions,BorderLayout.SOUTH);add(body,BorderLayout.CENTER);
+        JPanel actions=new JPanel(new FlowLayout(FlowLayout.LEFT));actions.setOpaque(false);actions.add(chiTiet);if(management){actions.add(btnSuaCa);actions.add(btnHuy);}else {actions.add(btnBatDau);actions.add(btnHoanThanh);}body.add(actions,BorderLayout.SOUTH);add(body,BorderLayout.CENTER);
         trangThai.setForeground(new Color(62,82,106));add(trangThai,BorderLayout.SOUTH);
         btnTruoc.addActionListener(e->move(-7));btnTiep.addActionListener(e->move(7));btnHomNay.addActionListener(e->{setWeek(LocalDate.now());refreshData();});btnLamMoi.addActionListener(e->{tuKhoa.setText("");if(management&&nhanVien.getItemCount()>0)nhanVien.setSelectedIndex(0);refreshData();});tuKhoa.addActionListener(e->refreshData());
         // Selection is an explicit filter, applied by Tải lại. Avoid recursive reload while replacing choices.
         chiTiet.addActionListener(e->showDetail());btnTao.addActionListener(e->create());btnHuy.addActionListener(e->cancel());
-        for(JComponent control:new JComponent[]{tuNgay,denNgay,tuKhoa,nhanVien,btnTruoc,btnTiep,btnHomNay,btnLamMoi,btnTao,btnHuy,chiTiet}){
+        btnSuaCa.addActionListener(e -> editShift());
+        btnBatDau.addActionListener(e->transitionTask(true));
+        btnHoanThanh.addActionListener(e->transitionTask(false));
+        for(JComponent control:new JComponent[]{tuNgay,denNgay,tuKhoa,nhanVien,btnTruoc,btnTiep,btnHomNay,btnLamMoi,btnTao,btnHuy,chiTiet,btnSuaCa,btnBatDau,btnHoanThanh}){
             Dimension preferred=control.getPreferredSize();control.setPreferredSize(new Dimension(preferred.width,34));
             if(control instanceof JButton button){button.setMargin(new Insets(6,12,6,12));button.setFocusPainted(false);}
         }
@@ -83,6 +89,10 @@ public final class LichLamViecPanel extends JPanel implements RefreshableFeature
         for(Component c:new Component[]{tuNgay,denNgay,tuKhoa,nhanVien,btnTruoc,btnTiep,btnHomNay,btnLamMoi,table})c.setEnabled(!busy&&active);
         btnTao.setEnabled(!busy&&active&&write&&nhanVien.getItemCount()>1);
         ThongTinPhanCong p=selected();chiTiet.setEnabled(!busy&&active&&p!=null);btnHuy.setEnabled(!busy&&write&&p!=null&&PhanCongService.canCancelStatus(p.trangThai()));
+        btnSuaCa.setEnabled(!busy && write && PhanCongService.canAdjustShift(p));
+        boolean ownTask = !quanLy && !busy && active && p != null;
+        btnBatDau.setEnabled(ownTask && "CHO_HIEU_LUC".equals(p.trangThai()) && LocalDate.now().equals(p.ngay()));
+        btnHoanThanh.setEnabled(ownTask && "DANG_THUC_HIEN".equals(p.trangThai()));
     }
     private void clear(){model.danhSach=List.of();model.fireTableDataChanged();caLamViec=List.of();nhanVien.removeAllItems();nhanVien.addItem(null);}
     @Override public void refreshData(){
@@ -187,6 +197,47 @@ public final class LichLamViecPanel extends JPanel implements RefreshableFeature
         GridBagConstraints input=new GridBagConstraints();input.gridx=1;input.gridy=row;input.weightx=1;
         input.weighty=stretch?1:0;input.fill=GridBagConstraints.BOTH;input.insets=new Insets(4,0,8,0);form.add(control,input);
     }
+    private void editShift() {
+        ThongTinPhanCong assignment = selected();
+        if (!btnSuaCa.isEnabled() || !PhanCongService.canAdjustShift(assignment)) return;
+        var hours = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+                .withResolverStyle(java.time.format.ResolverStyle.STRICT);
+        var start = new JTextField(hours.format(assignment.ca().batDau()), 6);
+        var end = new JTextField(hours.format(assignment.ca().ketThuc()), 6);
+        var form = new JPanel(new GridLayout(0, 1, 0, 6));
+        form.add(new JLabel(assignment.tenNhanVien() + " · " + assignment.ngay() + " · " + assignment.ca().ten()));
+        form.add(labeledField("Bắt đầu (HH:mm)", start));
+        form.add(labeledField("Kết thúc (HH:mm)", end));
+        while (JOptionPane.showConfirmDialog(this, form, "Sửa giờ ca",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+            try {
+                LocalTime from = LocalTime.parse(start.getText().strip(), hours);
+                LocalTime to = LocalTime.parse(end.getText().strip(), hours);
+                if (!from.isBefore(to)) throw new IllegalArgumentException("Giờ kết thúc phải sau giờ bắt đầu.");
+                write(() -> {
+                    service.adjustShift(assignment.id(), assignment.ca().id(), from, to);
+                    return assignment.id();
+                }, "Đã lưu giờ ca. ");
+                return;
+            } catch (DateTimeException e) {
+                JOptionPane.showMessageDialog(this, "Nhập giờ hợp lệ theo HH:mm.");
+            } catch (IllegalArgumentException e) {
+                JOptionPane.showMessageDialog(this, e.getMessage());
+            }
+        }
+    }
+
+    private void transitionTask(boolean start) {
+        ThongTinPhanCong task = selected();
+        if (task == null || !(start ? btnBatDau : btnHoanThanh).isEnabled()) return;
+        if (!start && JOptionPane.showConfirmDialog(this, "Xác nhận hoàn thành nhiệm vụ?",
+                "Hoàn thành nhiệm vụ", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+        write(() -> {
+            if (start) service.startTask(task.id());
+            else service.completeTask(task.id());
+            return task.id();
+        }, start ? "Đã bắt đầu nhiệm vụ. " : "Đã hoàn thành nhiệm vụ. ", null);
+    }
     private void cancel(){
         ThongTinPhanCong p=selected();if(p==null||busy||!service.canManage())return;
         if(!PhanCongService.canCancelStatus(p.trangThai())){trangThai.setText("Chỉ hủy phân công chờ hiệu lực. Hãy tải lại.");return;}
@@ -200,7 +251,7 @@ public final class LichLamViecPanel extends JPanel implements RefreshableFeature
         busy=true;buttons();trangThai.setText("Đang lưu phân công…");
         new SwingWorker<String,Void>(){
             @Override protected String doInBackground()throws Exception{return operation.run();}
-            @Override protected void done(){busy=false;try{String savedId=get();if(afterSuccess!=null){afterSuccess.run();maChonSauTai=savedId;}thongBao=success;JOptionPane.showMessageDialog(LichLamViecPanel.this,success,"Kết quả",JOptionPane.INFORMATION_MESSAGE);refreshData();}catch(Exception e){trangThai.setText(error(e));JOptionPane.showMessageDialog(LichLamViecPanel.this,error(e),"Không thể lưu phân công",JOptionPane.ERROR_MESSAGE);}finally{if(!service.isActive())clear();buttons();}}
+            @Override protected void done(){busy=false;try{String savedId=get();if(afterSuccess!=null)afterSuccess.run();if(!quanLy||afterSuccess!=null)maChonSauTai=savedId;thongBao=success;JOptionPane.showMessageDialog(LichLamViecPanel.this,success,"Kết quả",JOptionPane.INFORMATION_MESSAGE);refreshData();}catch(Exception e){trangThai.setText(error(e));JOptionPane.showMessageDialog(LichLamViecPanel.this,error(e),"Không thể lưu phân công",JOptionPane.ERROR_MESSAGE);}finally{if(!service.isActive())clear();buttons();}}
         }.execute();
     }
     private static String error(Throwable e){

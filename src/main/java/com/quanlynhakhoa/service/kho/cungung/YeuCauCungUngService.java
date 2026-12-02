@@ -1,6 +1,6 @@
 package com.quanlynhakhoa.service.kho.cungung;
 
-import com.quanlynhakhoa.model.kho.PhanBoLo;
+import com.quanlynhakhoa.dao.kho.cungung.FefoKhoDao;
 import com.quanlynhakhoa.model.kho.DongYeuCauCungUng;
 import com.quanlynhakhoa.config.phattrien.TeamDevConnection;
 import com.quanlynhakhoa.security.AuthorizationService;
@@ -10,10 +10,8 @@ import com.quanlynhakhoa.security.RolePermissionPolicy;
 import com.quanlynhakhoa.dao.kho.cungung.YeuCauCungUngDao;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /** Requester operations are SUPPLY_REQUEST; approval and issuing require INVENTORY_MANAGE. */
 public final class YeuCauCungUngService {
@@ -78,20 +76,34 @@ public final class YeuCauCungUngService {
         transaction(con -> dao.tuChoi(con, session.accountId(), id, reason.trim()));
     }
 
-    public void capPhat(String requestId, String voucherId, String department, String receiver, String reason, List<PhanBoLo> allocations) throws SQLException {
+    public List<FefoKhoDao.Allocation> goiY(String requestId) throws SQLException {
+        authorization.require(session, Quyen.INVENTORY_MANAGE);
+        try(Connection con=TeamDevConnection.open()) {
+            return FefoKhoDao.suggest(con,code(requestId,"Mã yêu cầu"));
+        }
+    }
+
+    public List<String> lichSuCapPhat(String requestId) throws SQLException {
+        authorization.require(session, Quyen.INVENTORY_MANAGE);
+        try(Connection con=TeamDevConnection.open()) {
+            return FefoKhoDao.history(con,code(requestId,"Mã yêu cầu"));
+        }
+    }
+
+    public boolean capPhat(String requestId, String voucherId, String department, String receiver,
+                           String reason, List<FefoKhoDao.Allocation> allocations) throws SQLException {
         authorization.require(session, Quyen.INVENTORY_MANAGE);
         String request = code(requestId, "Mã yêu cầu"), voucher = code(voucherId, "Mã phiếu xuất");
         required(department, 100, "Bộ phận nhận");
         optional(receiver, 100, "Người nhận");
         optional(reason, 300, "Lý do");
-        if (allocations == null || allocations.isEmpty()) throw new IllegalArgumentException("Chưa phân bổ lô cấp phát.");
-
-        Set<Integer> lineNumbers = new HashSet<>();
-        for (PhanBoLo a : allocations) {
-            if (a == null || a.lineNo() < 1 || !lineNumbers.add(a.lineNo())) throw new IllegalArgumentException("Số dòng phân bổ không hợp lệ hoặc bị trùng.");
-            code(a.lotCode(), "Mã lô");
-        }
-        transaction(con -> dao.capPhat(con, session.accountId(), request, voucher, department.trim(), clean(receiver), clean(reason), allocations));
+        if (allocations == null || allocations.isEmpty()) throw new IllegalArgumentException("Không có lô đủ điều kiện cấp.");
+        boolean[] partial = new boolean[1];
+        transaction(con -> {
+            authorization.requireCurrent(session,Quyen.INVENTORY_MANAGE,con);
+            partial[0]=dao.capPhat(con,session.accountId(),request,voucher,department.trim(),clean(receiver),clean(reason),allocations);
+        });
+        return partial[0];
     }
 
     private static void transaction(SqlAction action) throws SQLException {

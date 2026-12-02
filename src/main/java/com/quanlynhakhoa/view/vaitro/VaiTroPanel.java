@@ -310,6 +310,7 @@ public final class VaiTroPanel extends JPanel implements RefreshableFeature {
             case INVOICE_CANCEL_APPROVE -> "Duyệt hủy hóa đơn";
             case REVENUE_REPORT_READ -> "Xem thống kê doanh thu";
             case SHIFT_HANDOVER_MANAGE -> "Bàn giao ca theo phân công";
+            case STAFF_REVIEW_SELF_READ -> "Xem đánh giá của tôi";
         };
     }
 

@@ -26,15 +26,15 @@ public final class YeuCauCungUngPanel extends JPanel {
     final DefaultTableModel modelBanNhap = readOnly("Loại", "Mã hàng", "Số lượng");
     final DefaultTableModel modelCuaToi = readOnly("Mã yêu cầu", "Thời gian", "Người tạo", "Trạng thái", "Lý do", "Số dòng");
     final DefaultTableModel modelQuanLy = readOnly("Mã yêu cầu", "Thời gian", "Người yêu cầu", "Trạng thái", "Lý do", "Số dòng");
-    final DefaultTableModel modelChiTiet = new DefaultTableModel(new Object[]{"Dòng", "Loại", "Mã", "Tên hàng", "SL yêu cầu", "Mã lô cấp", "SL cấp"}, 0) {
+    final DefaultTableModel modelChiTiet = new DefaultTableModel(new Object[]{"Dòng", "Loại", "Mã", "Tên hàng", "SL yêu cầu", "Lô cấp gần nhất", "SL đã cấp"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
-            return column == 5;
+            return false;
         }
     };
     final JTable tblBanNhap = new JTable(modelBanNhap), tblCuaToi = new JTable(modelCuaToi), tblQuanLy = new JTable(modelQuanLy), tblChiTiet = new JTable(modelChiTiet);
     final JTextField maPhieu = new JTextField(), boPhan = new JTextField("Phòng khám"), nguoiNhan = new JTextField(), lyDoXuat = new JTextField(), trangThai = new JTextField();
-    final JButton btnDuyet = new JButton("Duyệt"), btnTuChoi = new JButton("Từ chối"), phieuXuat = new JButton("Cấp phát + tạo phiếu xuất"), btnLamMoiQuanLy = new JButton("Làm mới");
+    final JButton btnDuyet = new JButton("Duyệt"), btnTuChoi = new JButton("Từ chối"), phieuXuat = new JButton("Gợi ý FEFO và cấp phát"), btnLamMoiQuanLy = new JButton("Làm mới");
 
     public YeuCauCungUngPanel(DesktopSession session) {
         this(session, false);
@@ -90,13 +90,14 @@ public final class YeuCauCungUngPanel extends JPanel {
         actions.add(btnDuyet);
         actions.add(btnTuChoi);
         actions.add(phieuXuat);
+        actions.add(btnHistory);
         actions.add(btnLamMoiQuanLy);
         JPanel bottom = new JPanel(new BorderLayout(8, 8));
         bottom.add(new JScrollPane(tblChiTiet), BorderLayout.CENTER);
         bottom.add(actions, BorderLayout.SOUTH);
         page.add(new JScrollPane(tblQuanLy), BorderLayout.CENTER);
         page.add(bottom, BorderLayout.SOUTH);
-        page.add(new JLabel("Duyệt trước khi cấp. Nhập mã lô cho từng dòng; mỗi dòng phải được cấp đủ từ một lô."), BorderLayout.NORTH);
+        page.add(new JLabel("Duyệt yêu cầu trước khi cấp. Hệ thống gợi ý lô và giữ lại phần còn thiếu."), BorderLayout.NORTH);
         return page;
     }
 
@@ -149,6 +150,8 @@ public final class YeuCauCungUngPanel extends JPanel {
     public DefaultTableModel detailModel() { return modelChiTiet; }
     public DefaultTableModel draftModel() { return modelBanNhap; }
     public JTable draftTable() { return tblBanNhap; }
+    private final JButton btnHistory = new JButton("Lịch sử cấp theo lô");
+    public JButton history() { return btnHistory; }
     public JButton issue() { return phieuXuat; }
     public JTextField issueReason() { return lyDoXuat; }
     public JTextField itemCode() { return maHang; }

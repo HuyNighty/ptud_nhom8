@@ -82,7 +82,7 @@ public final class RoleOverviewSelfTest {
     public static void main(String[] args) throws Exception {
         check(FeatureBootstrap.createRegistry().contains(Module.ROLES), "Roles panel registered");
         check(VaiTroHeThong.values().length == 6, "Six canonical roles");
-        check(Quyen.values().length == 26, "26 declared permissions");
+        check(Quyen.values().length == 27, "27 declared permissions");
         RolePermissionPolicy policy = new RolePermissionPolicy();
         for (VaiTroHeThong role : VaiTroHeThong.values()) {
             check(!policy.permissionsFor(role).isEmpty(), "Policy grants for " + role);

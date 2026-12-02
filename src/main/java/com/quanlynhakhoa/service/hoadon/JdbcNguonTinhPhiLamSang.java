@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.*;
 
 /** User-authorized contract: completed visit/plan, one unit per performed source row,
- * current catalogue price locked at invoice creation; ambiguous cross-source duplicates rejected.
+ * agreed treatment price and current CLS catalogue price; ambiguous cross-source duplicates rejected.
  */
 public final class JdbcNguonTinhPhiLamSang implements NguonTinhPhiLamSang {
     private final PhiLamSangDao dao;

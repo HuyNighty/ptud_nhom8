@@ -9,6 +9,26 @@ public class LichHen {
     public static final String DA_HUY = "DA_HUY";
     public static final String DA_DOI_LICH = "DA_DOI_LICH";
 
+    public static final int THOI_LUONG_MAC_DINH = 30;
+    public static final java.util.List<Integer> THOI_LUONG_HOP_LE = java.util.List.of(30, 60, 90);
+
+    private int thoiLuongPhut = THOI_LUONG_MAC_DINH;
+
+    public int getThoiLuongPhut() {
+        return thoiLuongPhut;
+    }
+
+    public void setThoiLuongPhut(int thoiLuongPhut) {
+        kiemTraThoiLuong(thoiLuongPhut);
+        this.thoiLuongPhut = thoiLuongPhut;
+    }
+
+    public static void kiemTraThoiLuong(int phut) {
+        if (!THOI_LUONG_HOP_LE.contains(phut)) {
+            throw new IllegalArgumentException("Thời lượng hẹn phải là 30, 60 hoặc 90 phút.");
+        }
+    }
+
     private String maLichHen;
     private LocalDateTime thoiGianHen;
     private String maBenhNhan;
@@ -19,7 +39,16 @@ public class LichHen {
     private String lyDoHen;
     private String trangThai;
     private String maLichHenGoc;
+    private String maKeHoach;
     private String lyDoHuy;
+
+    public String getMaKeHoach() {
+        return maKeHoach;
+    }
+
+    public void setMaKeHoach(String maKeHoach) {
+        this.maKeHoach = maKeHoach;
+    }
 
     public LichHen() {
     }

@@ -7,13 +7,16 @@ import com.quanlynhakhoa.service.kho.quytrinh.QuyTrinhKhoService;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 
 /** Nhập, xuất và ghi nhận chênh lệch tồn kho; mọi ghi dữ liệu đi qua service. */
@@ -22,21 +25,101 @@ public final class QuyTrinhKhoPanel extends JPanel {
     private final ReceiptTab phieuNhap = new ReceiptTab();
     private final IssueTab phieuXuat = new IssueTab();
     private final StocktakeTab kiemKe = new StocktakeTab();
+    private final ReturnTab hoanTra = new ReturnTab();
+
+    private final YeuCauCungUngPanel cungUng;
+    private final TraNhaCungCapPanel traNhaCungCap;
 
     public QuyTrinhKhoPanel(DesktopSession session) {
+        QuyTrinhKhoService service = new QuyTrinhKhoService(session);
+        cungUng = new YeuCauCungUngPanel(session, true);
+        traNhaCungCap = new TraNhaCungCapPanel(service);
         setLayout(new BorderLayout());
         tabs.addTab("Nhập kho", phieuNhap);
         tabs.addTab("Xuất kho", phieuXuat);
-        tabs.addTab("Kiểm kê", kiemKe);
-        tabs.addTab("Yêu cầu cấp phát", new YeuCauCungUngPanel(session, true));
+        tabs.addTab("Kiểm kê / hủy hàng", kiemKe);
+        tabs.addTab("Hoàn trả kho", hoanTra);
+        tabs.addTab("Yêu cầu cấp phát", cungUng);
+        tabs.addTab("Trả nhà cung cấp", traNhaCungCap);
         add(tabs, BorderLayout.CENTER);
-        new QuyTrinhKhoController(this, new QuyTrinhKhoService(session));
+        new QuyTrinhKhoController(this, service);
+    }
+
+    public void openSection(String section) {
+        JPanel target = switch (section) {
+            case "receipt" -> phieuNhap;
+            case "issue" -> phieuXuat;
+            case "stocktake" -> kiemKe;
+            case "internal-return" -> hoanTra;
+            case "supply" -> cungUng;
+            case "supplier-return" -> traNhaCungCap;
+            default -> throw new IllegalArgumentException("Không tìm thấy nghiệp vụ kho.");
+        };
+        tabs.setSelectedComponent(target);
     }
 
     public JTabbedPane tabs() { return tabs; }
     public ReceiptTab receipt() { return phieuNhap; }
     public IssueTab issue() { return phieuXuat; }
     public StocktakeTab stocktake() { return kiemKe; }
+    public ReturnTab returnTab() { return hoanTra; }
+
+    public static final class ReturnTab extends JPanel {
+        public final JTextField search = new JTextField(12);
+        public final JTextField id = new JTextField(), quantity = new JTextField(), reason = new JTextField();
+        public final JCheckBox sealed = new JCheckBox("Còn nguyên niêm phong, không hư hỏng");
+        public final JButton find = new JButton("Tìm phiếu xuất"), save = new JButton("Lưu hoàn trả");
+        public final JButton refreshHistory = new JButton("Tải lịch sử");
+        public final JLabel status = new JLabel("Tìm phiếu xuất để bắt đầu.");
+        public final JTable issues = table("Phiếu xuất gốc", "Ngày xuất", "Bộ phận nhận");
+        public final JTable lots = table("Mã lô", "Số lô", "Mã hàng", "Mặt hàng", "Hạn dùng", "Đã xuất", "Đã trả", "Còn được trả");
+        public final JTable history = table("Mã hoàn trả", "Phiếu xuất gốc", "Ngày trả", "Nhân viên", "Lý do");
+        public final JTable details = table("Mã lô", "Số lô", "Mã hàng", "Mặt hàng", "Số lượng trả");
+
+        ReturnTab() {
+            setLayout(new BorderLayout(8, 8));
+            JPanel create = new JPanel(new BorderLayout(8, 8));
+            JPanel searchBar = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
+            row(searchBar, "Mã phiếu xuất", search);
+            searchBar.add(find);
+            create.add(searchBar, BorderLayout.NORTH);
+            create.add(split(issues, "Phiếu xuất", lots, "Các lô của phiếu xuất đã chọn"), BorderLayout.CENTER);
+            JPanel form = new JPanel(new GridLayout(0, 4, 7, 7));
+            row(form, "Mã hoàn trả (≤10)", id);
+            row(form, "Số lượng trả", quantity);
+            row(form, "Lý do trả", reason);
+            form.add(sealed);
+            form.add(save);
+            create.add(form, BorderLayout.SOUTH);
+
+            JPanel past = new JPanel(new BorderLayout(8, 8));
+            JPanel tools = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
+            tools.add(refreshHistory);
+            past.add(tools, BorderLayout.NORTH);
+            past.add(split(history, "Các lần hoàn trả gần nhất", details, "Chi tiết lần hoàn trả đã chọn"), BorderLayout.CENTER);
+            JTabbedPane sections = new JTabbedPane();
+            sections.addTab("Lập phiếu", create);
+            sections.addTab("Lịch sử", past);
+            add(sections, BorderLayout.CENTER);
+            add(status, BorderLayout.SOUTH);
+        }
+
+        private static JTable table(String... columns) {
+            JTable table = new JTable(model(columns));
+            table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+            table.setAutoCreateRowSorter(true);
+            return table;
+        }
+
+        private static JSplitPane split(JTable top, String topLabel, JTable bottom, String bottomLabel) {
+            JScrollPane first = new JScrollPane(top), second = new JScrollPane(bottom);
+            first.setBorder(javax.swing.BorderFactory.createTitledBorder(topLabel));
+            second.setBorder(javax.swing.BorderFactory.createTitledBorder(bottomLabel));
+            JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, first, second);
+            split.setResizeWeight(0.5);
+            return split;
+        }
+    }
 
     private static void row(JPanel panel, String label, java.awt.Component field) {
         panel.add(new JLabel(label));
@@ -132,8 +215,10 @@ public final class QuyTrinhKhoPanel extends JPanel {
 
     public static final class StocktakeTab extends JPanel {
         final JTextField maPhieu = new JTextField(), maLo = new JTextField(), soLuongThucTe = new JTextField(), lyDo = new JTextField();
-        final JButton btnLuu = new JButton("Gửi yêu cầu kiểm kê"), btnLamMoi = new JButton("Làm mới"), btnDuyet = new JButton("Duyệt kiểm kê"), btnTuChoi = new JButton("Từ chối");
-        final DefaultTableModel duLieu = model("Mã phiếu", "Thời gian", "Tạo bởi", "Lý do", "Trạng thái", "Mã lô", "SL hệ thống", "SL thực tế");
+        final JButton btnLuu = new JButton("Gửi phiếu"), btnLamMoi = new JButton("Làm mới"), btnDuyet = new JButton("Duyệt"), btnTuChoi = new JButton("Từ chối");
+        final JComboBox<String> type = new JComboBox<>(new String[]{"Kiểm kê", "Hư hỏng", "Hết hạn"});
+        final JLabel quantityLabel = new JLabel("Số lượng thực tế");
+        final DefaultTableModel duLieu = model("Mã phiếu", "Thời gian", "Tạo bởi", "Lý do", "Trạng thái", "Mã lô", "SL hệ thống lúc lập", "SL dự kiến sau xử lý", "Loại");
         final JTable table = new JTable(duLieu);
 
         StocktakeTab() {
@@ -141,20 +226,30 @@ public final class QuyTrinhKhoPanel extends JPanel {
             JPanel form = new JPanel(new GridLayout(0, 4, 7, 7));
             row(form, "Mã phiếu (≤10)", maPhieu);
             row(form, "Mã lô", maLo);
-            row(form, "Số lượng thực tế", soLuongThucTe);
-            row(form, "Lý do chênh lệch", lyDo);
+            row(form, "Loại phiếu", type);
+            form.add(quantityLabel);
+            form.add(soLuongThucTe);
+            type.addActionListener(event -> quantityLabel.setText(type.getSelectedIndex()==0 ? "Số lượng thực tế" : "Số lượng hủy"));
+            row(form, "Lý do", lyDo);
             form.add(btnLuu);
             form.add(btnLamMoi);
             form.add(btnDuyet);
             form.add(btnTuChoi);
             add(form, BorderLayout.NORTH);
             add(new JScrollPane(table), BorderLayout.CENTER);
-            add(new JLabel("Người duyệt khác người tạo. Nếu tồn kho thay đổi sau kiểm kê thì phải kiểm kê lại."), BorderLayout.SOUTH);
+            add(new JLabel("Phiếu kiểm kê chờ duyệt tạm khóa lô. Người duyệt phải khác người lập."), BorderLayout.SOUTH);
         }
 
         public JTextField maPhieu() { return maPhieu; }
         public JTextField maLo() { return maLo; }
         public JTextField actual() { return soLuongThucTe; }
+        public String adjustmentType() {
+            return switch(type.getSelectedIndex()) {
+                case 1 -> "HU_HONG";
+                case 2 -> "HET_HAN";
+                default -> "KIEM_KE";
+            };
+        }
         public JTextField reason() { return lyDo; }
         public JButton save() { return btnLuu; }
         public JButton refresh() { return btnLamMoi; }

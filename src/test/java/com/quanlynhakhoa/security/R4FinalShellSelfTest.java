@@ -36,25 +36,25 @@ public final class R4FinalShellSelfTest {
                     Quyen.PATIENT_READ, Quyen.PATIENT_CREATE, Quyen.PATIENT_UPDATE,
                     Quyen.PATIENT_CHECK_IN, Quyen.APPOINTMENT_READ, Quyen.APPOINTMENT_MANAGE,
                     Quyen.BILLING_READ, Quyen.BILLING_MANAGE, Quyen.INVOICE_CANCEL_REQUEST,
-                    Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE).contains(p);
+                    Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ).contains(p);
             case DOCTOR -> Set.of(
                     Quyen.PATIENT_READ, Quyen.MEDICAL_RECORD_READ, Quyen.MEDICAL_RECORD_UPDATE,
-                    Quyen.REEXAM_SCHEDULE, Quyen.SUPPLY_REQUEST, Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE).contains(p);
+                    Quyen.REEXAM_SCHEDULE, Quyen.SUPPLY_REQUEST, Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ).contains(p);
             case NURSE -> Set.of(
-                    Quyen.SUPPLY_REQUEST, Quyen.EMERGENCY_KIT_CHECK, Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE).contains(p);
+                    Quyen.SUPPLY_REQUEST, Quyen.EMERGENCY_KIT_CHECK, Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ).contains(p);
             case CLINIC_MANAGER -> Set.of(
                     Quyen.REVENUE_REPORT_READ, Quyen.BILLING_READ, Quyen.WORKFORCE_READ, Quyen.WORKFORCE_MANAGE,
                     Quyen.ACCOUNT_MANAGE, Quyen.ROLE_MANAGE, Quyen.AUDIT_READ,
                     Quyen.SERVICE_CATALOG_MANAGE, Quyen.INVOICE_CANCEL_APPROVE,
-                    Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE).contains(p);
+                    Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ).contains(p);
             case INVENTORY_MANAGER -> Set.of(
-                    Quyen.INVENTORY_READ, Quyen.INVENTORY_MANAGE, Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE).contains(p);
+                    Quyen.INVENTORY_READ, Quyen.INVENTORY_MANAGE, Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ).contains(p);
         };
     }
     public static void main(String[] args) {
         check(VaiTroHeThong.values().length == 6, "unreviewed role added");
-        check(Quyen.values().length == 26, "unreviewed permission added");
-        check(Module.values().length == 23, "unreviewed navigation destination added");
+        check(Quyen.values().length == 27, "unreviewed permission added");
+        check(Module.values().length == 25, "unreviewed navigation destination added");
         check(Module.TREATMENT_PLANS.openPermission() == Quyen.MEDICAL_RECORD_READ,
                 "treatment plan navigation requires medical record read permission");
         check(Module.RECEPTION.openPermission() == Quyen.PATIENT_CHECK_IN,

@@ -48,6 +48,7 @@ public class LichHenPanel extends JPanel {
     private JTextField txtTimKiem;
     private JButton btnTimKiem;
     private JButton btnDatLich;
+    private JButton btnTheoDoiTaiKham;
 
     private JPanel pnlEast;
     private JLabel lblMaLichHen;
@@ -104,6 +105,7 @@ public class LichHenPanel extends JPanel {
         btnTimKiem = new JButton("Tìm kiếm");
         btnTimKiem.setIcon(new BieuTuong(BieuTuong.TIM_KIEM));
         btnDatLich = new JButton("+ Đặt lịch hẹn");
+        btnTheoDoiTaiKham = new JButton("Theo dõi tái khám");
         MauNut.toXanhDuong(btnDatLich);
 
         JPanel pnlNorthSouth = new JPanel(new FlowLayout(FlowLayout.LEFT, 9, 8));
@@ -118,7 +120,11 @@ public class LichHenPanel extends JPanel {
         pnlNorthSouth.add(btnTimKiem);
         pnlNorthSouth.add(btnDatLich);
 
-        pnlNorth.add(lblTieuDe, BorderLayout.NORTH);
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.add(lblTieuDe, BorderLayout.WEST);
+        header.add(btnTheoDoiTaiKham, BorderLayout.EAST);
+        pnlNorth.add(header, BorderLayout.NORTH);
         pnlNorth.add(pnlNorthSouth, BorderLayout.SOUTH);
     }
 
@@ -185,7 +191,7 @@ public class LichHenPanel extends JPanel {
         pnlCenter = new JPanel(new BorderLayout());
         pnlCenter.setOpaque(false);
 
-        String[] tenCacCot = {"Mã lịch hẹn", "Giờ hẹn", "Bệnh nhân", "SĐT", "Bác sĩ", "Lý do", "Trạng thái"};
+        String[] tenCacCot = {"Mã lịch hẹn", "Giờ hẹn", "Bệnh nhân", "SĐT", "Bác sĩ", "Lý do", "Trạng thái", "Phút"};
         modelLichHen = new DefaultTableModel(tenCacCot, 0) {
             @Override
             public boolean isCellEditable(int dong, int cot) {
@@ -205,6 +211,7 @@ public class LichHenPanel extends JPanel {
         tblLichHen.getColumnModel().getColumn(4).setPreferredWidth(140);
         tblLichHen.getColumnModel().getColumn(5).setPreferredWidth(200);
         tblLichHen.getColumnModel().getColumn(6).setPreferredWidth(110);
+        tblLichHen.getColumnModel().getColumn(7).setPreferredWidth(52);
 
         scrLichHen = new JScrollPane(tblLichHen);
         scrLichHen.setBorder(BorderFactory.createLineBorder(VIEN));
@@ -248,8 +255,9 @@ public class LichHenPanel extends JPanel {
                     lichHen.getTenBenhNhan(),
                     lichHen.getSoDienThoaiBenhNhan(),
                     lichHen.getTenBacSi(),
-                    chuoiRongNeuNull(lichHen.getLyDoHen()),
-                    lichHen.getTrangThaiHienThi()
+                    noiDungLichHen(lichHen),
+                    lichHen.getTrangThaiHienThi(),
+                    lichHen.getThoiLuongPhut()
             });
         }
         hienChiTiet(null);
@@ -275,15 +283,17 @@ public class LichHenPanel extends JPanel {
         lblSoDienThoai.setText(lichHen.getSoDienThoaiBenhNhan());
         lblBacSi.setText(lichHen.getTenBacSi());
         lblTrangThaiLichHen.setText(lichHen.getTrangThaiHienThi());
-        if (lichHen.getLyDoHen() == null) {
-            txaLyDo.setText("—");
-        } else {
-            txaLyDo.setText(lichHen.getLyDoHen());
-        }
+        String noiDung = noiDungLichHen(lichHen);
+        txaLyDo.setText(noiDung.isBlank() ? "—" : noiDung);
 
         btnXacNhan.setEnabled(duocQuanLyLich && lichHen.laChoXacNhan());
         btnDoiLich.setEnabled(duocQuanLyLich && lichHen.laDaDat());
         btnHuyLich.setEnabled(duocQuanLyLich && lichHen.laDaDat());
+    }
+
+    private String noiDungLichHen(LichHen lichHen) {
+        String lyDo = chuoiRongNeuNull(lichHen.getLyDoHen());
+        return lichHen.getMaKeHoach() == null ? lyDo : "Tái khám (" + lichHen.getMaKeHoach() + ") · " + lyDo;
     }
 
     public void chonDongTheoMa(String maLichHen) {
@@ -357,6 +367,10 @@ public class LichHenPanel extends JPanel {
 
     public JButton getBtnTimKiem() {
         return btnTimKiem;
+    }
+
+    public JButton getBtnTheoDoiTaiKham() {
+        return btnTheoDoiTaiKham;
     }
 
     public JButton getBtnDatLich() {

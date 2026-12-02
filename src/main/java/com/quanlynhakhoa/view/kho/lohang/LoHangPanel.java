@@ -34,7 +34,7 @@ public final class LoHangPanel extends JPanel {
 
     private final JTextField txtTimKiem = new JTextField(20);
     private final JComboBox<String> cmbLoai = new JComboBox<>(new String[]{"Tất cả mặt hàng", "Thuốc", "Vật tư"});
-    private final JComboBox<String> cmbHan = new JComboBox<>(new String[]{"Mọi hạn dùng", "Đã hết hạn", "Còn hạn / không có HSD"});
+    private final JComboBox<String> cmbHan = new JComboBox<>(new String[]{"Mọi hạn dùng", "Đã hết hạn", "Còn khả dụng", "Sắp hết hạn"});
     private final JButton btnTim = new JButton("Tìm kiếm");
     private final JButton btnTaiLai = new JButton("Làm mới");
     private final JLabel lblTrangThai = new JLabel("Đang tải danh sách lô...");
@@ -116,6 +116,7 @@ public final class LoHangPanel extends JPanel {
         return switch (cmbHan.getSelectedIndex()) {
             case 1 -> ThongTinLoHang.HAN_HET_HAN;
             case 2 -> ThongTinLoHang.HAN_CON_HAN;
+            case 3 -> ThongTinLoHang.HAN_SAP_HET;
             default -> ThongTinLoHang.HAN_TAT_CA;
         };
     }

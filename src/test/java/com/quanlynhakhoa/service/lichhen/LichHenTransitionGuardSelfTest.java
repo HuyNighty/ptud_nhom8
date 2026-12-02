@@ -98,6 +98,28 @@ public final class LichHenTransitionGuardSelfTest {
             "Future appointment rejects check-in"
         );
 
+        var nine = LocalDate.of(2027, 1, 1).atTime(9, 0);
+        var eleven = nine.plusHours(2);
+        for (int minutes : new int[]{30, 60, 90}) {
+            lichHen.setThoiLuongPhut(minutes);
+            check(lichHen.getThoiLuongPhut() == minutes, "Duration is retained");
+            check(LichHenService.namTrongCa(nine, nine.plusMinutes(minutes), nine, eleven),
+                    "Appointment fits its shift");
+        }
+        check(new LichHen().getThoiLuongPhut() == 30, "Legacy default is 30 minutes");
+        try {
+            lichHen.setThoiLuongPhut(45);
+            throw new AssertionError("Unsupported duration accepted");
+        } catch (IllegalArgumentException expected) {
+            check(true, "Unsupported duration rejected");
+        }
+        check(LichHenService.chongGio(nine, nine.plusMinutes(90), nine.plusHours(1), eleven),
+                "Longer existing appointment overlaps");
+        check(!LichHenService.chongGio(nine, nine.plusHours(1), nine.plusHours(1), eleven),
+                "Adjacent appointments are allowed");
+        check(!LichHenService.namTrongCa(nine.plusHours(1), nine.plusMinutes(150), nine, eleven),
+                "Appointment ending after the shift is rejected");
+
         System.out.println(
             "PASS: INT3 appointment transition guard ("
             + checks + " checks; no DB)"

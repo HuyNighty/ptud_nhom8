@@ -2,7 +2,7 @@ package com.quanlynhakhoa.view.dieutri;
 
 import com.quanlynhakhoa.controller.dieutri.KeHoachDieuTriController;
 import com.quanlynhakhoa.security.DesktopSession;
-import com.quanlynhakhoa.enums.VaiTroHeThong;
+import com.quanlynhakhoa.service.lichhen.LichHenService;
 import com.quanlynhakhoa.service.dieutri.KeHoachDieuTriService;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
@@ -20,8 +20,12 @@ public final class KeHoachDieuTriPanel extends JPanel {
     final JTextField planId=new JTextField(), chartId=new JTextField(), visitId=new JTextField(), planDate=new JTextField(LocalDate.now().toString()), goal=new JTextField();
     final JTextField serviceId=new JTextField(), tooth=new JTextField(), dueDate=new JTextField(LocalDate.now().toString()), stepNote=new JTextField();
     final JButton createPlan=new JButton("Tạo kế hoạch"), addStep=new JButton("Thêm bước điều trị"), completeStep=new JButton("Hoàn thành bước"), cancelStep=new JButton("Hủy bước"), completePlan=new JButton("Hoàn tất kế hoạch"), cancelPlan=new JButton("Hủy kế hoạch"), refresh=new JButton("Làm mới");
+    final JButton rescheduleStep = new JButton("Đổi ngày dự kiến"), bookFollowUp = new JButton("Hẹn tái khám");
+    private final JButton approve = new JButton("Bệnh nhân đồng ý"), decline = new JButton("Bệnh nhân từ chối");
+    private final JButton print = new JButton("Xem phiếu điều trị"), followUp = new JButton("Theo dõi tái khám");
+    private final JLabel total = new JLabel("Tổng dự kiến");
     final DefaultTableModel planModel=readonly("Mã KH","Mã hồ sơ","Mã BN","Bệnh nhân","Mã phiếu khám","Ngày lập","Mục tiêu","Trạng thái","Bác sĩ");
-    final DefaultTableModel detailModel=readonly("Mã CT","Mã DV","Dịch vụ","Vị trí răng","Ngày dự kiến","Ngày thực hiện","Kết quả","Trạng thái","Nhân viên","Ghi chú");
+    final DefaultTableModel detailModel=readonly("Mã CT","Mã DV","Dịch vụ","Vị trí răng","Ngày dự kiến","Ngày thực hiện","Kết quả","Trạng thái","Nhân viên","Ghi chú","Giá đã chốt (đ)","Giá tham khảo (đ)");
     final JTable plans=new JTable(planModel), details=new JTable(detailModel);
 
     public KeHoachDieuTriPanel(DesktopSession session){
@@ -43,27 +47,84 @@ public final class KeHoachDieuTriPanel extends JPanel {
         step.add(addStep);
         step.add(completeStep);
         step.add(cancelStep);
+        step.add(rescheduleStep);
+        step.add(bookFollowUp);
         step.add(completePlan);
         step.add(cancelPlan);
+        step.add(approve);
+        step.add(decline);
+        step.add(print);
+        step.add(followUp);
         JPanel top=new JPanel(new BorderLayout(5,5));
         top.add(create,BorderLayout.NORTH);
         top.add(new JScrollPane(plans),BorderLayout.CENTER);
         JPanel bottom=new JPanel(new BorderLayout(5,5));
 
+        bottom.add(total, BorderLayout.NORTH);
         bottom.add(new JScrollPane(details),BorderLayout.CENTER);
+        plans.getColumnModel().getColumn(7).setCellRenderer(statusRenderer());
+        details.getColumnModel().getColumn(7).setCellRenderer(statusRenderer());
+        detailModel.addTableModelListener(e -> total.setText(PhieuDieuTri.tongGia(detailModel)));
         bottom.add(step,BorderLayout.SOUTH);
         JSplitPane split=new JSplitPane(JSplitPane.VERTICAL_SPLIT,top,bottom);
         split.setResizeWeight(.48);
         add(split,BorderLayout.CENTER);
-        if (session.role() != VaiTroHeThong.DOCTOR && session.role() != VaiTroHeThong.SYSTEM_ADMIN) {
-            createPlan.setEnabled(false);
-            addStep.setEnabled(false);
-            completeStep.setEnabled(false);
-            cancelStep.setEnabled(false);
-            completePlan.setEnabled(false);
-            cancelPlan.setEnabled(false);
+        plans.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        details.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        new KeHoachDieuTriController(this, new KeHoachDieuTriService(session), new LichHenService(session));
+    }
+
+    public JButton approve() { return approve; }
+    public JButton decline() { return decline; }
+    public JButton printPlan() { return print; }
+    public JButton followUp() { return followUp; }
+
+    public void hienPhieu() {
+        int row = plans.getSelectedRow();
+        if (row >= 0) PhieuDieuTri.hien(this, planModel, plans.convertRowIndexToModel(row), detailModel);
+    }
+
+    private static javax.swing.table.DefaultTableCellRenderer statusRenderer() {
+        return new javax.swing.table.DefaultTableCellRenderer() {
+            @Override protected void setValue(Object value) {
+                super.setValue(nhanTrangThai(value));
+            }
+        };
+    }
+
+    static String nhanTrangThai(Object value) {
+        if (value == null) return "";
+        return switch (value.toString()) {
+            case "CHO_DONG_Y" -> "Chờ đồng ý";
+            case "DANG_THUC_HIEN" -> "Đang điều trị";
+            case "CHUA_THUC_HIEN" -> "Chưa thực hiện";
+            case "DA_THUC_HIEN" -> "Đã thực hiện";
+            case "HOAN_THANH" -> "Hoàn thành";
+            case "DA_HUY" -> "Đã hủy";
+            case "TU_CHOI" -> "Từ chối";
+            default -> value.toString();
+        };
+    }
+
+    public String selectedPlanStatus() {
+        int row = plans.getSelectedRow();
+        return row < 0 ? "" : String.valueOf(planModel.getValueAt(plans.convertRowIndexToModel(row), 7));
+    }
+
+    public String selectedDetailStatus() {
+        int row = details.getSelectedRow();
+        return row < 0 ? "" : String.valueOf(detailModel.getValueAt(details.convertRowIndexToModel(row), 7));
+    }
+
+    public void selectPlan(String planId) {
+        if (planId == null) return;
+        for (int row = 0; row < planModel.getRowCount(); row++) {
+            if (planId.equals(planModel.getValueAt(row, 0))) {
+                int viewRow = plans.convertRowIndexToView(row);
+                plans.setRowSelectionInterval(viewRow, viewRow);
+                return;
+            }
         }
-        new KeHoachDieuTriController(this,new KeHoachDieuTriService(session));
     }
 
     private static void field(JPanel panel,String label,java.awt.Component input){
@@ -80,12 +141,12 @@ public final class KeHoachDieuTriPanel extends JPanel {
     }
     public String selectedPlan(){
         int r=plans.getSelectedRow();
-        return r<0?null:String.valueOf(plans.getValueAt(plans.convertRowIndexToModel(r),0));
+        return r<0?null:String.valueOf(planModel.getValueAt(plans.convertRowIndexToModel(r),0));
     }
     public Integer selectedDetail(){
         int r=details.getSelectedRow();
         if(r<0)return null;
-        return Integer.valueOf(String.valueOf(details.getValueAt(details.convertRowIndexToModel(r),0)));
+        return Integer.valueOf(String.valueOf(detailModel.getValueAt(details.convertRowIndexToModel(r),0)));
     }
 
     // Controller bindings; widgets remain owned by this view.
@@ -103,6 +164,9 @@ public final class KeHoachDieuTriPanel extends JPanel {
     public JTextField planId() { return planId; }
     public DefaultTableModel planModel() { return planModel; }
     public JTable plans() { return plans; }
+    public JTable details() { return details; }
+    public JButton rescheduleStep() { return rescheduleStep; }
+    public JButton bookFollowUp() { return bookFollowUp; }
     public JButton refresh() { return refresh; }
     public JTextField serviceId() { return serviceId; }
     public JTextField stepNote() { return stepNote; }

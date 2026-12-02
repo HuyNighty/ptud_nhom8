@@ -50,6 +50,7 @@ public class LichHenDialog extends JDialog {
     private JTextField txtNgayHen;
     private JButton btnChonNgay;
     private JComboBox<LocalTime> cmbGioHen;
+    private JComboBox<Integer> cmbThoiLuong;
     private JButton btnXemGioTrong;
     private JTextArea txaLyDo;
     private JScrollPane scrLyDo;
@@ -86,7 +87,7 @@ public class LichHenDialog extends JDialog {
             doDuLieuLichHenCu();
         }
 
-        setSize(600, 470);
+        setSize(600, 505);
         setLocationRelativeTo(cuaSoCha);
     }
 
@@ -121,6 +122,8 @@ public class LichHenDialog extends JDialog {
         boxNgayHen.add(btnChonNgay);
 
         cmbGioHen = new JComboBox<>();
+        cmbThoiLuong = new JComboBox<>(LichHen.THOI_LUONG_HOP_LE.toArray(Integer[]::new));
+        cmbThoiLuong.addActionListener(e -> xoaGioTrong());
         btnXemGioTrong = new JButton("Xem giờ trống");
         Box boxGioHen = Box.createHorizontalBox();
         boxGioHen.add(cmbGioHen);
@@ -136,10 +139,12 @@ public class LichHenDialog extends JDialog {
         JLabel lblNhanBenhNhan = new JLabel("Bệnh nhân (*):");
         JLabel lblNhanBacSi = new JLabel("Bác sĩ (*):");
         JLabel lblNhanNgayHen = new JLabel("Ngày hẹn (*):");
+        JLabel lblNhanThoiLuong = new JLabel("Thời lượng (phút):");
         JLabel lblNhanGioHen = new JLabel("Giờ hẹn (*):");
         JLabel lblNhanLyDo = new JLabel("Lý do khám:");
 
-        Dimension doRongNhan = lblNhanTimBenhNhan.getPreferredSize();
+        Dimension doRongNhan = lblNhanThoiLuong.getPreferredSize();
+        lblNhanTimBenhNhan.setPreferredSize(doRongNhan);
         lblNhanBenhNhan.setPreferredSize(doRongNhan);
         lblNhanBacSi.setPreferredSize(doRongNhan);
         lblNhanNgayHen.setPreferredSize(doRongNhan);
@@ -153,6 +158,7 @@ public class LichHenDialog extends JDialog {
         themDong(boxForm, lblNhanBenhNhan, cmbBenhNhan);
         themDong(boxForm, lblNhanBacSi, cmbBacSi);
         themDong(boxForm, lblNhanNgayHen, boxNgayHen);
+        themDong(boxForm, lblNhanThoiLuong, cmbThoiLuong);
         themDong(boxForm, lblNhanGioHen, boxGioHen);
 
         themDong(boxForm, lblNhanLyDo, scrLyDo);
@@ -193,6 +199,7 @@ public class LichHenDialog extends JDialog {
         }
         txtNgayHen.setText(ngayCu.format(DINH_DANG_NGAY));
 
+        cmbThoiLuong.setSelectedItem(lichHenCanDoi.getThoiLuongPhut());
         if (lichHenCanDoi.getLyDoHen() != null) {
             txaLyDo.setText(lichHenCanDoi.getLyDoHen());
         }
@@ -274,6 +281,10 @@ public class LichHenDialog extends JDialog {
         return ngayHen.atTime(gioHen);
     }
 
+    public int layThoiLuongPhut() {
+        return (Integer) cmbThoiLuong.getSelectedItem();
+    }
+
     public String layLyDo() {
         return txaLyDo.getText();
     }
@@ -289,6 +300,7 @@ public class LichHenDialog extends JDialog {
         btnXemGioTrong.setEnabled(choPhepThaoTac);
         btnChonNgay.setEnabled(choPhepThaoTac);
         cmbBacSi.setEnabled(choPhepThaoTac);
+        cmbThoiLuong.setEnabled(choPhepThaoTac);
         if (lichHenCanDoi == null) {
             btnTimBenhNhan.setEnabled(choPhepThaoTac);
         }

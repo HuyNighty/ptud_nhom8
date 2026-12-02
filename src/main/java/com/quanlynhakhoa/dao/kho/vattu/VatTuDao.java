@@ -2,6 +2,7 @@ package com.quanlynhakhoa.dao.kho.vattu;
 
 import com.quanlynhakhoa.config.phattrien.TeamDevConnection;
 import com.quanlynhakhoa.entity.VatTu;
+import com.quanlynhakhoa.dao.kho.quytrinh.TonKhoSql;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -23,11 +24,11 @@ public class VatTuDao {
                 SELECT maVatTu,
                        SUM(CONVERT(BIGINT, soLuongTon)) AS tongTon,
                        MIN(hanSuDung) AS hanGanNhat
-                FROM dbo.LoHang
-                WHERE maVatTu IS NOT NULL
+                FROM dbo.LoHang lk
+                WHERE maVatTu IS NOT NULL AND %s
                 GROUP BY maVatTu
             ) AS l ON l.maVatTu = v.maVatTu
-            """;
+            """.formatted(TonKhoSql.available("lk"));
 
     public List<VatTu> timKiem(String tuKhoa) throws SQLException {
         String sql = SELECT_VATTU + """

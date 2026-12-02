@@ -28,17 +28,23 @@ public final class HoTroSqlKeHoachDieuTri {
 
     public static void ghiNhatKy(Connection connection, String accountId,
                                  String action, String object, String objectId) throws SQLException {
+        ghiNhatKy(connection, accountId, action, object, objectId, null);
+    }
+
+    public static void ghiNhatKy(Connection connection, String accountId,
+                                 String action, String object, String objectId, String content) throws SQLException {
         String sql = "INSERT INTO dbo.NhatKyThaoTac "
-                + "(loaiTacNhan, maTaiKhoan, chucNang, hanhDong, ketQua, doiTuong, maDoiTuong) "
-                + "VALUES ('ACCOUNT', ?, N'KeHoachDieuTri', ?, 'SUCCESS', ?, ?)";
+                + "(loaiTacNhan, maTaiKhoan, chucNang, hanhDong, ketQua, doiTuong, maDoiTuong, noiDung) "
+                + "VALUES ('ACCOUNT', ?, N'KeHoachDieuTri', ?, 'SUCCESS', ?, ?, ?)";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, accountId);
             statement.setNString(2, action);
             statement.setString(3, object);
             statement.setString(4, objectId);
+            statement.setNString(5, content);
             statement.setQueryTimeout(10);
             if (statement.executeUpdate() != 1) {
-                throw new SQLException("KhÃ´ng ghi Ä‘Æ°á»£c nháº­t kÃ½ káº¿ hoáº¡ch Ä‘iá»u trá»‹.");
+                throw new SQLException("Không ghi được nhật ký kế hoạch điều trị.");
             }
         }
     }

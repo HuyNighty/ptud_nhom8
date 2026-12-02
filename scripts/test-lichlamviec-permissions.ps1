@@ -10,7 +10,7 @@ $actual = @(& $scriptPath -Plan)
 $expected = @(
     'NhanVien|SELECT|', 'TaiKhoan|SELECT|', 'CaLamViec|SELECT|',
     'PhanCong|SELECT|', 'ThamSoHeThong|SELECT|', 'CaLamViec|INSERT|', 'PhanCong|INSERT|',
-    'PhanCong|UPDATE|trangThai', 'PhanCong|UPDATE|lyDoHuy', 'NhatKyThaoTac|INSERT|'
+    'PhanCong|UPDATE|trangThai', 'PhanCong|UPDATE|lyDoHuy', 'PhanCong|UPDATE|maCa', 'NhatKyThaoTac|INSERT|'
 )
 $labels = @($actual | ForEach-Object { $_.Table + '|' + $_.Privilege + '|' + $_.Column })
 if ($labels.Count -ne 10 -or (Compare-Object $expected $labels)) { throw 'Permission matrix differs from DAO scope.' }

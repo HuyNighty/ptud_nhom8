@@ -32,26 +32,26 @@ public final class R4RoleSessionSelfTest {
         AuthorizationService service = new AuthorizationService(roles);
         NavigationPolicy nav = new NavigationPolicy(service);
         check(VaiTroHeThong.values().length == 6, "Unexpected new role requires policy review");
-        check(Quyen.values().length == 26, "Unexpected new permission requires policy review");
-        check(Module.values().length == 23, "Unexpected module requires policy review");
+        check(Quyen.values().length == 27, "Unexpected new permission requires policy review");
+        check(Module.values().length == 25, "Unexpected module requires policy review");
 
         Set<Quyen> receptionist = Set.of(
                 Quyen.PATIENT_READ, Quyen.PATIENT_CREATE, Quyen.PATIENT_UPDATE,
                 Quyen.PATIENT_CHECK_IN, Quyen.APPOINTMENT_READ, Quyen.APPOINTMENT_MANAGE,
                 Quyen.BILLING_READ, Quyen.BILLING_MANAGE, Quyen.INVOICE_CANCEL_REQUEST,
-                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE);
+                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ);
         Set<Quyen> doctor = Set.of(
                 Quyen.PATIENT_READ, Quyen.MEDICAL_RECORD_READ, Quyen.MEDICAL_RECORD_UPDATE,
-                Quyen.REEXAM_SCHEDULE, Quyen.SUPPLY_REQUEST, Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE);
+                Quyen.REEXAM_SCHEDULE, Quyen.SUPPLY_REQUEST, Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ);
         Set<Quyen> nurse = Set.of(
-                Quyen.SUPPLY_REQUEST, Quyen.EMERGENCY_KIT_CHECK, Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE);
+                Quyen.SUPPLY_REQUEST, Quyen.EMERGENCY_KIT_CHECK, Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ);
         Set<Quyen> manager = Set.of(
                 Quyen.REVENUE_REPORT_READ, Quyen.BILLING_READ, Quyen.WORKFORCE_READ, Quyen.WORKFORCE_MANAGE,
                 Quyen.ACCOUNT_MANAGE, Quyen.ROLE_MANAGE, Quyen.AUDIT_READ,
                 Quyen.SERVICE_CATALOG_MANAGE, Quyen.INVOICE_CANCEL_APPROVE,
-                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE);
+                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ);
         Set<Quyen> inventory = Set.of(
-                Quyen.INVENTORY_READ, Quyen.INVENTORY_MANAGE, Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE);
+                Quyen.INVENTORY_READ, Quyen.INVENTORY_MANAGE, Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ);
         for (VaiTroHeThong role : VaiTroHeThong.values()) {
             for (Quyen permission : Quyen.values()) {
                 boolean expected = switch (role) {
@@ -128,20 +128,20 @@ public final class R4RoleSessionSelfTest {
 
         check(nav.visibleModules(session(VaiTroHeThong.RECEPTIONIST)).equals(
                 List.of(Module.HOME, Module.PATIENTS, Module.APPOINTMENTS, Module.BILLING,
-                        Module.MY_SCHEDULE, Module.DEBTS, Module.PAYMENTS, Module.RECEPTION)),
+                        Module.MY_SCHEDULE, Module.DEBTS, Module.PAYMENTS, Module.RECEPTION, Module.SHIFT_HANDOVERS, Module.STAFF_REVIEWS)),
                 "Receptionist allowed modules");
         check(nav.visibleModules(session(VaiTroHeThong.DOCTOR)).equals(
                 List.of(Module.HOME, Module.PATIENTS, Module.MEDICAL_RECORDS,
-                        Module.EXAMINATIONS, Module.TREATMENT_PLANS, Module.SUPPLY_REQUESTS, Module.MY_SCHEDULE)), "Doctor safe list");
+                        Module.EXAMINATIONS, Module.TREATMENT_PLANS, Module.SUPPLY_REQUESTS, Module.MY_SCHEDULE, Module.SHIFT_HANDOVERS, Module.STAFF_REVIEWS)), "Doctor safe list");
         check(nav.visibleModules(session(VaiTroHeThong.NURSE)).equals(List.of(
-                Module.HOME, Module.SUPPLY_REQUESTS, Module.MY_SCHEDULE, Module.EMERGENCY_KIT)),
+                Module.HOME, Module.SUPPLY_REQUESTS, Module.MY_SCHEDULE, Module.EMERGENCY_KIT, Module.SHIFT_HANDOVERS, Module.STAFF_REVIEWS)),
                 "Nurse routes are restricted to assigned activities");
         check(nav.visibleModules(session(VaiTroHeThong.CLINIC_MANAGER)).equals(
                 List.of(Module.HOME, Module.BILLING, Module.WORKFORCE,
                         Module.ACCOUNTS, Module.ROLES, Module.AUDIT,
-                        Module.SERVICE_CATALOG, Module.MY_SCHEDULE, Module.SERVICES, Module.DEBTS, Module.INVOICE_CANCELLATIONS, Module.SHIFT_ASSIGNMENTS, Module.REVENUE_REPORTS)), "Manager allowed modules");
+                        Module.SERVICE_CATALOG, Module.MY_SCHEDULE, Module.SERVICES, Module.DEBTS, Module.INVOICE_CANCELLATIONS, Module.SHIFT_ASSIGNMENTS, Module.SHIFT_HANDOVERS, Module.STAFF_REVIEWS, Module.REVENUE_REPORTS)), "Manager allowed modules");
         check(nav.visibleModules(session(VaiTroHeThong.INVENTORY_MANAGER)).equals(
-                List.of(Module.HOME, Module.INVENTORY, Module.MY_SCHEDULE)), "Inventory allowed modules");
+                List.of(Module.HOME, Module.INVENTORY, Module.MY_SCHEDULE, Module.SHIFT_HANDOVERS, Module.STAFF_REVIEWS)), "Inventory allowed modules");
         check(nav.visibleModules(session(VaiTroHeThong.SYSTEM_ADMIN)).size() == Module.values().length,
                 "Admin navigation covers all modules");
 

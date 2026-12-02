@@ -8,7 +8,10 @@ import com.quanlynhakhoa.view.benhnhan.HoSoBenhAnPanel;
 import com.quanlynhakhoa.view.lichhen.LichHenPanel;
 import com.quanlynhakhoa.view.lichhen.TiepNhanPanel;
 import com.quanlynhakhoa.view.kho.KhoPanel;
+import com.quanlynhakhoa.view.kho.hopcapcuu.HopCapCuuPanel;
 import com.quanlynhakhoa.view.nhanvien.NhanVienPanel;
+import com.quanlynhakhoa.view.nhansu.BanGiaoCaPanel;
+import com.quanlynhakhoa.view.nhansu.DanhGiaNhanSuPanel;
 import com.quanlynhakhoa.view.vaitro.VaiTroPanel;
 import com.quanlynhakhoa.view.phieukham.PhieuKhamPanel;
 import com.quanlynhakhoa.view.dieutri.KeHoachDieuTriPanel;
@@ -29,6 +32,8 @@ public final class FeatureBootstrap {
                 .register(Module.WORKFORCE, NhanVienPanel::new)
                 .register(Module.SHIFT_ASSIGNMENTS, session -> new LichLamViecPanel(session, true))
                 .register(Module.MY_SCHEDULE, session -> new LichLamViecPanel(session, false))
+                .register(Module.SHIFT_HANDOVERS, BanGiaoCaPanel::new)
+                .register(Module.STAFF_REVIEWS, DanhGiaNhanSuPanel::new)
                 .register(Module.ROLES, VaiTroPanel::new)
                 .register(Module.AUDIT, NhatKyPanel::new)
                 .register(Module.REVENUE_REPORTS, com.quanlynhakhoa.view.baocao.BaoCaoDoanhThuPanel::new)
@@ -38,6 +43,7 @@ public final class FeatureBootstrap {
                 .register(Module.APPOINTMENTS, LichHenPanel::new)
                 .register(Module.RECEPTION, TiepNhanPanel::new)
                 .register(Module.INVENTORY, KhoPanel::new)
+                .register(Module.EMERGENCY_KIT, HopCapCuuPanel::new)
                 .register(Module.SUPPLY_REQUESTS, com.quanlynhakhoa.view.kho.cungung.YeuCauCungUngPanel::new)
                 .register(Module.MEDICAL_RECORDS, HoSoBenhAnPanel::new)
                 .register(Module.SERVICE_CATALOG, new FeaturePanelFactory() {
