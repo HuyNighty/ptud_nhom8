@@ -8,6 +8,8 @@ import com.quanlynhakhoa.entity.LichHen;
 import com.quanlynhakhoa.service.lichhen.LichHenService;
 import com.quanlynhakhoa.view.lichhen.LichHenDialog;
 import com.quanlynhakhoa.view.lichhen.LichHenPanel;
+import com.quanlynhakhoa.view.lichhen.TheoDoiTaiKhamDialog;
+import java.util.List;
 import com.quanlynhakhoa.security.AccessDeniedException;
 import com.quanlynhakhoa.enums.Quyen;
 import java.awt.event.ActionEvent;
@@ -44,6 +46,8 @@ public class LichHenController implements ActionListener, MouseListener {
         view.getTxtTimKiem().addActionListener(this);
         view.getBtnTimKiem().addActionListener(this);
         view.getBtnDatLich().addActionListener(this);
+        view.getBtnTheoDoiTaiKham().setEnabled(lichHenService.coQuyen(Quyen.APPOINTMENT_READ));
+        view.getBtnTheoDoiTaiKham().addActionListener(e -> theoDoiTaiKham());
         view.getBtnXacNhan().addActionListener(this);
         view.getBtnDoiLich().addActionListener(this);
         view.getBtnHuyLich().addActionListener(this);
@@ -135,6 +139,25 @@ public class LichHenController implements ActionListener, MouseListener {
     public void focusAppointment(String id) {
         maChonSauTai=id;
         taiDanhSach(id);
+    }
+
+    private void theoDoiTaiKham() {
+        view.getBtnTheoDoiTaiKham().setEnabled(false);
+        new SwingWorker<List<Object[]>, Void>() {
+            @Override protected List<Object[]> doInBackground() throws Exception {
+                return lichHenService.theoDoiLichTaiKham();
+            }
+
+            @Override protected void done() {
+                try {
+                    TheoDoiTaiKhamDialog.hien(view, get());
+                } catch (Exception loi) {
+                    view.hienLoi(thongBaoLoi(loi));
+                } finally {
+                    view.getBtnTheoDoiTaiKham().setEnabled(lichHenService.coQuyen(Quyen.APPOINTMENT_READ));
+                }
+            }
+        }.execute();
     }
 
     private void taiDanhSach(String maCanChon) {
@@ -361,12 +384,13 @@ public class LichHenController implements ActionListener, MouseListener {
             maLichHenDangDoi = winDangMo.getLichHenCanDoi().getMaLichHen();
         }
         String maBoQua = maLichHenDangDoi;
+        int thoiLuong = winDangMo.layThoiLuongPhut();
         winDangMo.datDangXuLy(true);
 
         new SwingWorker<ArrayList<LocalTime>, Void>() {
             @Override
             protected ArrayList<LocalTime> doInBackground() throws Exception {
-                return lichHenService.layGioTrong(maBacSi, ngayHen, maBoQua);
+                return lichHenService.layGioTrong(maBacSi, ngayHen, maBoQua, thoiLuong);
             }
 
             @Override
@@ -402,15 +426,16 @@ public class LichHenController implements ActionListener, MouseListener {
         String maBacSi = winDangMo.layMaBacSiDaChon();
         LocalDateTime thoiGianHen = winDangMo.layThoiGianHen();
         String lyDo = winDangMo.layLyDo();
+        int thoiLuong = winDangMo.layThoiLuongPhut();
         winDangMo.datDangXuLy(true);
 
         new SwingWorker<String, Void>() {
             @Override
             protected String doInBackground() throws Exception {
                 if (lichHenCanDoi == null) {
-                    return lichHenService.datLich(maBenhNhanDaChon, maBacSi, thoiGianHen, lyDo);
+                    return lichHenService.datLich(maBenhNhanDaChon, maBacSi, thoiGianHen, lyDo, thoiLuong);
                 }
-                return lichHenService.doiLich(lichHenCanDoi.getMaLichHen(), maBacSi, thoiGianHen, lyDo);
+                return lichHenService.doiLich(lichHenCanDoi.getMaLichHen(), maBacSi, thoiGianHen, lyDo, thoiLuong);
             }
 
             @Override

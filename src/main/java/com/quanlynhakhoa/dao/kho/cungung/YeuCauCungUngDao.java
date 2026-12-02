@@ -5,6 +5,7 @@ import com.quanlynhakhoa.entity.ChiTietPhieuXuat;
 
 import com.quanlynhakhoa.config.phattrien.TeamDevConnection;
 import com.quanlynhakhoa.dao.kho.quytrinh.QuyTrinhKhoDao;
+import com.quanlynhakhoa.dao.kho.quytrinh.TonKhoSql;
 import com.quanlynhakhoa.model.kho.PhanBoLo;
 import com.quanlynhakhoa.model.kho.DongYeuCauCungUng;
 import java.sql.Connection;
@@ -117,64 +118,41 @@ public final class YeuCauCungUngDao {
         QuyTrinhKhoDao.ghiNhatKy(con, accountId, "Từ chối yêu cầu cấp phát", "YeuCauCapPhat", requestId);
     }
 
-    public void capPhat(Connection con, String accountId, String requestId, String voucherId,
-                        String department, String receiver, String reason, List<PhanBoLo> allocations) throws SQLException {
+    public boolean capPhat(Connection con, String accountId, String requestId, String voucherId,
+                           String department, String receiver, String reason,
+                           List<FefoKhoDao.Allocation> expected) throws SQLException {
         String employeeId = QuyTrinhKhoDao.layMaNhanVien(con, accountId);
-        try (PreparedStatement lock = con.prepareStatement("SELECT trangThai,maTaiKhoanTao FROM dbo.YeuCauCapPhat WITH (UPDLOCK,HOLDLOCK) WHERE maYeuCau=?")) {
-            lock.setString(1, requestId);
-            try (ResultSet rs = lock.executeQuery()) {
-                if (!rs.next() || !"DA_DUYET".equals(rs.getString(1))) throw new IllegalArgumentException("Yêu cầu phải được duyệt trước khi cấp phát.");
-                if (accountId.equals(rs.getString(2))) throw new IllegalArgumentException("Người tạo không được tự cấp phát yêu cầu của mình.");
+        try (PreparedStatement s = con.prepareStatement("""
+                SELECT trangThai,maTaiKhoanTao FROM dbo.YeuCauCapPhat WITH (UPDLOCK,HOLDLOCK)
+                WHERE maYeuCau=? AND trangThai IN ('DA_DUYET','CAP_MOT_PHAN')
+                """)) {
+            s.setString(1,requestId);
+            try (ResultSet rs=s.executeQuery()) {
+                if(!rs.next() || accountId.equals(rs.getString(2)))
+                    throw new IllegalArgumentException("Yêu cầu chưa được duyệt, đã cấp đủ hoặc do bạn tạo.");
             }
         }
-        Map<Integer, Object[]> lines = new LinkedHashMap<>();
-        try (PreparedStatement stmt = con.prepareStatement("SELECT soThuTu,maThuoc,maVatTu,soLuongYeuCau FROM dbo.ChiTietYeuCauCapPhat WITH (UPDLOCK,HOLDLOCK) WHERE maYeuCau=? ORDER BY soThuTu")) {
-            stmt.setString(1, requestId);
-            try (ResultSet rs = stmt.executeQuery()) {
-                while (rs.next()) lines.put(rs.getInt(1), new Object[]{rs.getString(2), rs.getString(3), rs.getInt(4)});
-            }
+        var plan=FefoKhoDao.suggest(con,requestId);
+        if(plan.isEmpty() || !plan.equals(expected))
+            throw new IllegalArgumentException("Phân bổ đã thay đổi hoặc không còn tồn. Hãy tải lại gợi ý FEFO.");
+        Map<String,Integer> qtyByLot=new java.util.TreeMap<>();
+        for(var allocation:plan) qtyByLot.merge(allocation.lot(),allocation.quantity(),Math::addExact);
+        for(String lot:qtyByLot.keySet()) {
+            TonKhoSql.lockLot(con,lot);
+            TonKhoSql.requireUnlocked(con,lot);
         }
-        if (lines.isEmpty() || allocations.size() != lines.size()) throw new IllegalArgumentException("Cần phân bổ đầy đủ tất cả các dòng yêu cầu.");
-        Map<Integer, PhanBoLo> byLine = new LinkedHashMap<>();
-        for (PhanBoLo a : allocations) {
-            if (byLine.put(a.lineNo(), a) != null) throw new IllegalArgumentException("Dòng phân bổ bị lặp.");
-        }
-        if (!byLine.keySet().equals(lines.keySet())) throw new IllegalArgumentException("Mỗi dòng yêu cầu phải có đúng một lô cấp phát.");
-
-        Map<String, Integer> qtyByLot = new LinkedHashMap<>();
-        for (Map.Entry<Integer, Object[]> entry : lines.entrySet()) {
-            int lineNo = entry.getKey();
-            Object[] line = entry.getValue();
-            PhanBoLo allocation = byLine.get(lineNo);
-            String lotId = allocation.lotCode();
-            String expectedThuoc = (String) line[0];
-            String expectedVatTu = (String) line[1];
-            int qty = (Integer) line[2];
-
-            try (PreparedStatement stmt = con.prepareStatement("SELECT maThuoc,maVatTu,soLuongTon FROM dbo.LoHang WITH (UPDLOCK,ROWLOCK) WHERE maLo=?")) {
-                stmt.setString(1, lotId);
-                try (ResultSet rs = stmt.executeQuery()) {
-                    if (!rs.next()) throw new IllegalArgumentException("Không tìm thấy lô " + lotId + ".");
-                    if (!java.util.Objects.equals(expectedThuoc, rs.getString(1)) || !java.util.Objects.equals(expectedVatTu, rs.getString(2))) {
-                        throw new IllegalArgumentException("Lô " + lotId + " không khớp với mặt hàng ở dòng " + lineNo + ".");
-                    }
-                    if (rs.getInt(3) < qty) throw new IllegalArgumentException("Lô " + lotId + " không đủ tồn cho dòng " + lineNo + ".");
-                }
+        if(!FefoKhoDao.suggest(con,requestId).equals(plan))
+            throw new IllegalArgumentException("Tồn kho đã đổi. Hãy tải lại gợi ý FEFO.");
+        for(var entry:qtyByLot.entrySet()) {
+            try (PreparedStatement s=con.prepareStatement("""
+                    UPDATE l SET soLuongTon=l.soLuongTon-? FROM dbo.LoHang l
+                    WHERE l.maLo=? AND l.soLuongTon>=? AND
+                    """+TonKhoSql.usableExpiry("l"))) {
+                s.setInt(1,entry.getValue());
+                s.setString(2,entry.getKey());
+                s.setInt(3,entry.getValue());
+                if(s.executeUpdate()!=1) throw new IllegalArgumentException("Lô không đủ tồn hoặc đã hết hạn.");
             }
-            try (PreparedStatement stmt = con.prepareStatement("UPDATE dbo.LoHang SET soLuongTon=soLuongTon-? WHERE maLo=? AND soLuongTon>=? AND (hanSuDung IS NULL OR hanSuDung>=CONVERT(date, SYSDATETIME()))")) {
-                stmt.setInt(1, qty);
-                stmt.setString(2, lotId);
-                stmt.setInt(3, qty);
-                if (stmt.executeUpdate() != 1) throw new IllegalArgumentException("Tồn kho vừa thay đổi; tải lại và thử lại.");
-            }
-            try (PreparedStatement stmt = con.prepareStatement("UPDATE dbo.ChiTietYeuCauCapPhat SET maLoCapPhat=?,soLuongCapPhat=? WHERE maYeuCau=? AND soThuTu=? AND soLuongCapPhat=0")) {
-                stmt.setString(1, lotId);
-                stmt.setInt(2, qty);
-                stmt.setString(3, requestId);
-                stmt.setInt(4, lineNo);
-                if (stmt.executeUpdate() != 1) throw new IllegalArgumentException("Dòng yêu cầu đã được cấp phát trước đó.");
-            }
-            qtyByLot.merge(lotId, qty, Integer::sum);
         }
         try (PreparedStatement stmt = con.prepareStatement("INSERT INTO dbo.PhieuXuatKho (maPhieuXuat,ngayXuat,boPhanNhan,nguoiNhan,lyDo,trangThai,maNhanVien) VALUES (?,?,?,?,?,'HOAN_TAT',?)")) {
             PhieuXuatKho phieu = new PhieuXuatKho(voucherId, LocalDateTime.now(), department,
@@ -197,12 +175,45 @@ public final class YeuCauCungUngDao {
             }
             stmt.executeBatch();
         }
-        try (PreparedStatement stmt = con.prepareStatement("UPDATE dbo.YeuCauCapPhat SET trangThai='DA_CAP_PHAT',maTaiKhoanXuLy=?,thoiGianXuLy=SYSUTCDATETIME(),maPhieuXuat=? WHERE maYeuCau=? AND trangThai='DA_DUYET'")) {
-            stmt.setString(1, accountId);
-            stmt.setString(2, voucherId);
-            stmt.setString(3, requestId);
-            if (stmt.executeUpdate() != 1) throw new IllegalArgumentException("Trạng thái yêu cầu đã thay đổi; không thể ghi phiếu xuất.");
+        try (PreparedStatement allocation=con.prepareStatement("""
+                INSERT dbo.PhanBoCapPhat(maYeuCau,soThuTu,maPhieuXuat,maLo,soLuong) VALUES(?,?,?,?,?)
+                """); PreparedStatement progress=con.prepareStatement("""
+                UPDATE dbo.ChiTietYeuCauCapPhat SET soLuongCapPhat=soLuongCapPhat+?,maLoCapPhat=?
+                WHERE maYeuCau=? AND soThuTu=? AND soLuongYeuCau-soLuongCapPhat>=?
+                """)) {
+            for(var line:plan) {
+                allocation.setString(1,requestId);
+                allocation.setInt(2,line.line());
+                allocation.setString(3,voucherId);
+                allocation.setString(4,line.lot());
+                allocation.setInt(5,line.quantity());
+                if(allocation.executeUpdate()!=1) throw new SQLException("Không ghi được phân bổ thực tế.");
+                progress.setInt(1,line.quantity());
+                progress.setString(2,line.lot());
+                progress.setString(3,requestId);
+                progress.setInt(4,line.line());
+                progress.setInt(5,line.quantity());
+                if(progress.executeUpdate()!=1) throw new IllegalArgumentException("Số lượng yêu cầu đã thay đổi.");
+            }
         }
-        QuyTrinhKhoDao.ghiNhatKy(con, accountId, "Cấp phát theo yêu cầu", "YeuCauCapPhat", requestId);
+        boolean partial;
+        try (PreparedStatement s=con.prepareStatement("""
+                SELECT 1 FROM dbo.ChiTietYeuCauCapPhat WHERE maYeuCau=? AND soLuongYeuCau>soLuongCapPhat
+                """)) {
+            s.setString(1,requestId);
+            try(ResultSet rs=s.executeQuery()){partial=rs.next();}
+        }
+        try (PreparedStatement s=con.prepareStatement("""
+                UPDATE dbo.YeuCauCapPhat SET trangThai=?,maTaiKhoanXuLy=?,thoiGianXuLy=SYSUTCDATETIME(),maPhieuXuat=?
+                WHERE maYeuCau=? AND trangThai IN ('DA_DUYET','CAP_MOT_PHAN')
+                """)) {
+            s.setString(1,partial?"CAP_MOT_PHAN":"DA_CAP_PHAT");
+            s.setString(2,accountId);
+            s.setString(3,voucherId);
+            s.setString(4,requestId);
+            if(s.executeUpdate()!=1) throw new SQLException("Không cập nhật được trạng thái cấp phát.");
+        }
+        QuyTrinhKhoDao.ghiNhatKy(con,accountId,"Cấp phát FEFO","PhieuXuatKho",voucherId);
+        return partial;
     }
 }

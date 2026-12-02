@@ -1,5 +1,7 @@
 package com.quanlynhakhoa.dao.tongquan;
 
+import com.quanlynhakhoa.dao.kho.quytrinh.TonKhoSql;
+
 import com.quanlynhakhoa.model.tongquan.LichHenTongQuan;
 import com.quanlynhakhoa.model.tongquan.CanhBaoTonKho;
 import java.sql.*;
@@ -59,29 +61,29 @@ public final class ChiTietTongQuanDao {
                 SELECT COALESCE(maThuoc,maVatTu) AS ma,
                        CASE WHEN maThuoc IS NOT NULL THEN N'Thuốc' ELSE N'Vật tư' END AS loai,
                        SUM(CONVERT(bigint,soLuongTon)) AS ton
-                FROM dbo.LoHang WHERE hanSuDung IS NULL OR hanSuDung>=?
+                FROM dbo.LoHang lk WHERE %s
                 GROUP BY COALESCE(maThuoc,maVatTu),CASE WHEN maThuoc IS NOT NULL THEN N'Thuốc' ELSE N'Vật tư' END
             )
             SELECT TOP (8) i.loai,i.ma,i.ten,COALESCE(s.ton,0),i.dinhMucToiThieu
             FROM items i LEFT JOIN stock s ON s.ma=i.ma AND s.loai=i.loai
-            WHERE COALESCE(s.ton,0)<i.dinhMucToiThieu ORDER BY i.loai,i.ma
-            """;
+            WHERE COALESCE(s.ton,0)<=i.dinhMucToiThieu ORDER BY i.loai,i.ma
+            """.formatted(TonKhoSql.available("lk"));
         try(PreparedStatement s=prepare(c,low)) {
-            s.setObject(1,today);
             try(ResultSet rows=s.executeQuery()){while(rows.next())result.add(new CanhBaoTonKho("Tồn thấp",rows.getString(2)+" · "+rows.getNString(3),"Còn "+rows.getLong(4)+" / định mức "+rows.getInt(5),"Vật tư".equals(rows.getNString(1))?"low-supply":"low"));}
         }
         String expiry="""
-            SELECT TOP (8) l.maLo,COALESCE(t.tenThuoc,v.tenVatTu),l.hanSuDung,l.soLuongTon
+            SELECT TOP (8) l.maLo,COALESCE(t.tenThuoc,v.tenVatTu),l.hanSuDung,l.soLuongTon,
+                   CASE WHEN l.hanSuDung<=CONVERT(date,SYSDATETIME()) THEN 1 ELSE 0 END
             FROM dbo.LoHang l LEFT JOIN dbo.Thuoc t ON t.maThuoc=l.maThuoc
             LEFT JOIN dbo.VatTu v ON v.maVatTu=l.maVatTu
-            WHERE l.soLuongTon>0 AND l.hanSuDung<=?
+            WHERE l.soLuongTon>0 AND l.hanSuDung<=DATEADD(day,?,CONVERT(date,SYSDATETIME()))
             ORDER BY l.hanSuDung,l.maLo
             """;
         try(PreparedStatement s=prepare(c,expiry)) {
-            s.setObject(1,today.plusDays(30));
+            s.setInt(1,TonKhoSql.expirationDays(c));
             try(ResultSet rows=s.executeQuery()){while(rows.next()){
                 LocalDate expiryDate=rows.getDate(3).toLocalDate();
-                result.add(new CanhBaoTonKho(expiryDate.isBefore(today)?"Đã hết hạn":"Sắp hết hạn",rows.getString(1)+" · "+rows.getNString(2),expiryDate.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))+" · Còn "+rows.getLong(4),"lots"));
+                result.add(new CanhBaoTonKho(rows.getInt(5)==1?"Đã hết hạn":"Sắp hết hạn",rows.getString(1)+" · "+rows.getNString(2),expiryDate.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))+" · Còn "+rows.getLong(4),"lots"));
             }}
         }
         return List.copyOf(result);

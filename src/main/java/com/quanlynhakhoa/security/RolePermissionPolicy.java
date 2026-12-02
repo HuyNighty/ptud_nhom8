@@ -25,7 +25,7 @@ public final class RolePermissionPolicy {
                 Quyen.BILLING_READ,
                 Quyen.BILLING_MANAGE,
                 Quyen.INVOICE_CANCEL_REQUEST,
-                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE));
+                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ));
 
         mapping.put(VaiTroHeThong.DOCTOR, Set.of(
                 Quyen.PATIENT_READ,
@@ -33,12 +33,12 @@ public final class RolePermissionPolicy {
                 Quyen.MEDICAL_RECORD_UPDATE,
                 Quyen.REEXAM_SCHEDULE,
                 Quyen.SUPPLY_REQUEST,
-                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE));
+                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ));
 
         mapping.put(VaiTroHeThong.NURSE, Set.of(
                 Quyen.SUPPLY_REQUEST,
                 Quyen.EMERGENCY_KIT_CHECK,
-                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE));
+                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ));
 
         mapping.put(VaiTroHeThong.CLINIC_MANAGER, Set.of(
                 Quyen.REVENUE_REPORT_READ,
@@ -50,12 +50,12 @@ public final class RolePermissionPolicy {
                 Quyen.AUDIT_READ,
                 Quyen.SERVICE_CATALOG_MANAGE,
                 Quyen.INVOICE_CANCEL_APPROVE,
-                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE));
+                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ));
 
         mapping.put(VaiTroHeThong.INVENTORY_MANAGER, Set.of(
                 Quyen.INVENTORY_READ,
                 Quyen.INVENTORY_MANAGE,
-                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE));
+                Quyen.SCHEDULE_SELF_READ, Quyen.SHIFT_HANDOVER_MANAGE, Quyen.STAFF_REVIEW_SELF_READ));
 
         mapping.put(VaiTroHeThong.SYSTEM_ADMIN,
                 Collections.unmodifiableSet(EnumSet.allOf(Quyen.class)));

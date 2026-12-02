@@ -6,6 +6,7 @@ import com.quanlynhakhoa.security.KetQuaDangNhap;
 import com.quanlynhakhoa.enums.VaiTroHeThong;
 import com.quanlynhakhoa.service.dieutri.KeHoachDieuTriService;
 import java.time.LocalDate;
+import com.quanlynhakhoa.service.lichhen.LichHenService;
 
 /** Pure denial tests: no JDBC connection or GUI is opened. */
 public final class TreatmentPlanSecuritySelfTest {
@@ -33,6 +34,12 @@ public final class TreatmentPlanSecuritySelfTest {
         denied(() -> admin.huyKeHoach("KHDEMO01", "Demo"), "Admin may not cancel plans");
         denied(() -> receptionist.danhSach(), "Receptionist cannot read treatment plans");
         denied(() -> manager.chiTiet("KHDEMO01"), "Manager cannot read treatment plans");
+        denied(new LichHenService(as(VaiTroHeThong.RECEPTIONIST))::theoDoiTaiKhamDieuTri,
+                "Receptionist cannot list unscheduled treatment plans");
+        denied(new LichHenService(as(VaiTroHeThong.DOCTOR))::theoDoiLichTaiKham,
+                "Doctor cannot use the clinic-wide appointment tracking endpoint");
+        denied(new LichHenService(as(VaiTroHeThong.CLINIC_MANAGER))::theoDoiTaiKhamDieuTri,
+                "Manager cannot read clinical follow-up plans");
         System.out.println("PASS: TREATMENT SECURITY DENIAL (" + checks + " checks, no database)");
     }
 }

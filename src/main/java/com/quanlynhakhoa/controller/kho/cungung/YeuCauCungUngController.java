@@ -2,7 +2,7 @@ package com.quanlynhakhoa.controller.kho.cungung;
 
 import com.quanlynhakhoa.view.kho.cungung.YeuCauCungUngPanel;
 import com.quanlynhakhoa.service.kho.cungung.YeuCauCungUngService;
-import com.quanlynhakhoa.model.kho.PhanBoLo;
+
 import com.quanlynhakhoa.model.kho.DongYeuCauCungUng;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +24,7 @@ public final class YeuCauCungUngController {
             view.approve().addActionListener(e -> approve());
             view.reject().addActionListener(e -> reject());
             view.issue().addActionListener(e -> issue());
+            view.history().addActionListener(e -> history());
             view.managerTable().getSelectionModel().addListSelectionListener(e -> {
                 if (!e.getValueIsAdjusting()) loadSelectedDetails();
             });
@@ -126,28 +127,38 @@ public final class YeuCauCungUngController {
     }
 
     private void issue() {
-        try {
-            String id = view.selectedManagerId();
-            if (id == null) throw new IllegalArgumentException("Chọn yêu cầu cần cấp phát.");
-            List<PhanBoLo> allocations = new ArrayList<>();
-            for (int row = 0; row < view.detailModel().getRowCount(); row++) {
-                int line = Integer.parseInt(String.valueOf(view.detailModel().getValueAt(row, 0)));
-                Object lotValue = view.detailModel().getValueAt(row, 5);
-                String lot = lotValue == null ? "" : lotValue.toString().trim();
-                allocations.add(new PhanBoLo(line, lot));
-            }
-            String voucher = view.voucherId().getText(), dept = view.department().getText(), receiver = view.receiver().getText(), reason = view.issueReason().getText();
-            async(() -> {
-                service.capPhat(id, voucher, dept, receiver, reason, allocations);
-                return null;
-            }, x -> {
+        String id = view.selectedManagerId();
+        if (id == null) { view.showError(new IllegalArgumentException("Chọn yêu cầu cần cấp phát.")); return; }
+        String voucher = view.voucherId().getText(), dept = view.department().getText();
+        String receiver = view.receiver().getText(), reason = view.issueReason().getText();
+        async(() -> service.goiY(id), plan -> {
+            if (!id.equals(view.selectedManagerId())) return;
+            if (plan.isEmpty()) { view.showError(new IllegalArgumentException("Không còn lô đủ điều kiện để cấp.")); return; }
+            String rows = plan.stream().map(a -> "Dòng " + a.line() + " · Lô " + a.lot() + " · SL " + a.quantity())
+                    .collect(java.util.stream.Collectors.joining("\n"));
+            javax.swing.JTextArea preview = new javax.swing.JTextArea(rows, 12, 40);
+            preview.setEditable(false);
+            if (JOptionPane.showConfirmDialog(view, new javax.swing.JScrollPane(preview),
+                    "Xác nhận phân bổ FEFO (phần thiếu còn chờ cấp)", JOptionPane.OK_CANCEL_OPTION)
+                    != JOptionPane.OK_OPTION) return;
+            async(() -> service.capPhat(id, voucher, dept, receiver, reason, plan), partial -> {
                 loadManager();
                 view.detailModel().setRowCount(0);
-                JOptionPane.showMessageDialog(view, "Đã ghi phiếu xuất và cập nhật tồn kho.");
+                JOptionPane.showMessageDialog(view, partial ? "Đã cấp một phần. Phần thiếu vẫn còn chờ cấp."
+                        : "Đã cấp đủ và cập nhật tồn kho.");
             });
-        } catch (RuntimeException error) {
-            view.showError(error);
-        }
+        });
+    }
+
+    private void history() {
+        String id = view.selectedManagerId();
+        if (id == null) return;
+        async(() -> service.lichSuCapPhat(id), rows -> {
+            javax.swing.JTextArea history = new javax.swing.JTextArea(rows.isEmpty() ? "Chưa có lần cấp nào."
+                    : String.join("\n", rows), 12, 40);
+            history.setEditable(false);
+            JOptionPane.showMessageDialog(view, new javax.swing.JScrollPane(history), "Lịch sử cấp theo lô", JOptionPane.INFORMATION_MESSAGE);
+        });
     }
 
     private static void fill(DefaultTableModel model, List<Object[]> rows) {

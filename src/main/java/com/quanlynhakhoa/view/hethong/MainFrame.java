@@ -154,6 +154,8 @@ public final class MainFrame extends JFrame {
         item(mnuPlanning, "Danh sách lịch hẹn", Module.APPOINTMENTS);
         item(mnuPlanning, "Lịch làm việc của tôi", Module.MY_SCHEDULE);
         item(mnuPlanning, "Phân công ca", Module.SHIFT_ASSIGNMENTS);
+        item(mnuPlanning, "Bàn giao ca", Module.SHIFT_HANDOVERS);
+        item(mnuPlanning, "Đánh giá nhân sự", Module.STAFF_REVIEWS);
         addIfNotEmpty(mnuBar, mnuPlanning);
 
         // 3. Tiếp nhận: thông tin ban đầu của bệnh nhân.
@@ -175,7 +177,11 @@ public final class MainFrame extends JFrame {
         item(mnuOperations, "Duyệt hủy hóa đơn", Module.INVOICE_CANCELLATIONS);
         item(mnuOperations, "Kế hoạch điều trị", Module.TREATMENT_PLANS);
         if (phanHeDuocMo.contains(Module.INVENTORY)) {
-            pending(mnuOperations, "Nhập / xuất kho");
+            if (new com.quanlynhakhoa.security.AuthorizationService(new com.quanlynhakhoa.security.RolePermissionPolicy())
+                    .can(session, com.quanlynhakhoa.enums.Quyen.INVENTORY_MANAGE)) {
+                inventoryLink(mnuOperations, "Nhập kho", "receipt");
+                inventoryLink(mnuOperations, "Xuất kho", "issue");
+            }
         }
         addIfNotEmpty(mnuBar, mnuOperations);
 
@@ -276,6 +282,12 @@ public final class MainFrame extends JFrame {
         }
     }
 
+    private void inventoryLink(JMenu menu, String label, String context) {
+        JMenuItem link = new JMenuItem(label);
+        link.addActionListener(event -> openFromDashboard(Module.INVENTORY, context));
+        menu.add(link);
+    }
+
     private void openFromDashboard(Module module,String context) {
         navigate(module);
         JPanel page=featurePages.get(module);
@@ -334,6 +346,8 @@ public final class MainFrame extends JFrame {
             case EMERGENCY_KIT -> "Kiểm tra hộp cấp cứu";
             case REVENUE_REPORTS -> "Thống kê doanh thu";
             case SHIFT_ASSIGNMENTS -> "Phân công ca";
+            case SHIFT_HANDOVERS -> "Bàn giao ca";
+            case STAFF_REVIEWS -> "Đánh giá nhân sự";
             case RECEPTION -> "Tiếp nhận bệnh nhân";
         };
     }

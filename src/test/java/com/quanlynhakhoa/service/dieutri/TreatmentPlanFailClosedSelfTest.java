@@ -4,12 +4,17 @@ import com.quanlynhakhoa.security.DesktopSession;
 import com.quanlynhakhoa.security.AccessDeniedException;
 import com.quanlynhakhoa.security.KetQuaDangNhap;
 import com.quanlynhakhoa.enums.VaiTroHeThong;
-import java.sql.*;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.time.LocalDate;
-import java.util.*;
-import java.util.logging.Logger;
+import java.util.List;
 
-/** Every public service operation is checked without database or clinical writes. */
+/** Service gate and transaction checks without a live database. */
 public final class TreatmentPlanFailClosedSelfTest {
     private static int checks;
     private static void check(boolean value, String message) {
@@ -30,76 +35,119 @@ public final class TreatmentPlanFailClosedSelfTest {
     }
     private static List<Call> mutations(KeHoachDieuTriService service) {
         return List.of(
-            () -> service.taoKeHoach("KH01", "HS01", "PK01", LocalDate.of(2026,11,8), "Thử nghiệm"),
-            () -> service.themBuoc("KH01", "DV01", "16", LocalDate.of(2026,11,8), ""),
-            () -> service.hoanThanhBuoc(1, LocalDate.of(2026,11,8), "Thử nghiệm"),
+            () -> service.taoKeHoach("KH01", "HS01", "PK01", LocalDate.now(), "Thử nghiệm"),
+            () -> service.themBuoc("KH01", "DV01", "16", LocalDate.now(), ""),
+            () -> service.hoanThanhBuoc(1, LocalDate.now(), "Thử nghiệm"),
             () -> service.huyBuoc(1, "Lý do"),
+            () -> service.doiNgayDuKien(1, LocalDate.now()),
+            () -> service.dongYDieuTri("KH01", java.util.Map.of(1, java.math.BigDecimal.valueOf(125000))),
+            () -> service.tuChoiDieuTri("KH01", "Lý do"),
             () -> service.hoanThanhKeHoach("KH01"),
             () -> service.huyKeHoach("KH01", "Lý do"));
     }
-    private static final class NoDatabaseDriver implements Driver {
-        int attempts;
-        @Override public Connection connect(String url, Properties properties) {
-            attempts++;
-            throw new AssertionError("H2 must not open JDBC");
-        }
-        @Override public boolean acceptsURL(String url) { return true; }
-        @Override public DriverPropertyInfo[] getPropertyInfo(String url, Properties info) { return new DriverPropertyInfo[0]; }
-        @Override public int getMajorVersion() { return 1; }
-        @Override public int getMinorVersion() { return 0; }
-        @Override public boolean jdbcCompliant() { return false; }
-        @Override public Logger getParentLogger() { return Logger.getLogger("synthetic.no-database"); }
+    private static void checkCancellation(boolean ownsPlan, boolean auditFails, List<String> expected)
+            throws Exception {
+        List<String> events = new ArrayList<>();
+        SQLException auditFailure = new SQLException("Synthetic audit failure");
+        Connection connection = proxy(Connection.class, (p, method, args) -> {
+            switch (method.getName()) {
+                case "setAutoCommit" -> events.add(Boolean.FALSE.equals(args[0]) ? "begin" : "autocommit");
+                case "prepareStatement" -> {
+                    String sql = (String) args[0];
+                    return proxy(PreparedStatement.class, (statement, operation, values) -> {
+                        switch (operation.getName()) {
+                            case "executeQuery" -> {
+                                boolean ownedQuery = sql.startsWith("SELECT 1 FROM dbo.KeHoachDieuTri");
+                                if (ownedQuery) events.add("ownership");
+                                return proxy(ResultSet.class, new InvocationHandler() {
+                                    private boolean read;
+                                    @Override
+                                    public Object invoke(Object row, java.lang.reflect.Method getter, Object[] columns) {
+                                        return switch (getter.getName()) {
+                                            case "next" -> {
+                                                if (read) yield false;
+                                                read = true;
+                                                yield !ownedQuery || ownsPlan;
+                                            }
+                                            case "getString" -> switch ((int) columns[0]) {
+                                                case 1 -> "DOCTOR";
+                                                case 2 -> "HOAT_DONG";
+                                                case 4 -> "DANG_LAM_VIEC";
+                                                default -> throw new AssertionError(getter);
+                                            };
+                                            case "getBoolean" -> false;
+                                            case "getObject" -> "BS01";
+                                            case "close" -> null;
+                                            default -> throw new AssertionError(getter);
+                                        };
+                                    }
+                                });
+                            }
+                            case "executeUpdate" -> {
+                                if (sql.startsWith("UPDATE dbo.KeHoachDieuTri")) events.add("cancel plan");
+                                else if (sql.startsWith("UPDATE dbo.ChiTietDieuTri")) events.add("cancel pending steps");
+                                else if (sql.startsWith("INSERT INTO dbo.NhatKyThaoTac")) {
+                                    events.add("audit");
+                                    if (auditFails) throw auditFailure;
+                                } else throw new AssertionError(sql);
+                                return 1;
+                            }
+                            case "setString", "setNString", "setQueryTimeout", "close" -> { }
+                            default -> throw new AssertionError(operation);
+                        }
+                        return null;
+                    });
+                }
+                case "commit", "rollback", "close" -> events.add(method.getName());
+                default -> throw new AssertionError(method);
+            }
+            return null;
+        });
+        KeHoachDieuTriService service = new KeHoachDieuTriService(session(VaiTroHeThong.DOCTOR), () -> connection);
+        Call cancel = () -> service.huyKeHoach("KH01", "Lý do");
+        if (!ownsPlan) rejects(AccessDeniedException.class, cancel);
+        else if (auditFails) rejects(SQLException.class, cancel);
+        else cancel.run();
+        check(events.equals(expected), "Unexpected cancellation sequence " + events);
     }
-    public static void main(String[] args) throws Exception {
-        NoDatabaseDriver driver = new NoDatabaseDriver();
-        DriverManager.registerDriver(driver);
-        try {
-            for (Driver installed : Collections.list(DriverManager.getDrivers()))
-                check(installed == driver, "Refusing real SQL drivers");
-            rejects(IllegalArgumentException.class, () -> new KeHoachDieuTriService(null));
-            for (VaiTroHeThong role : VaiTroHeThong.values()) {
-                DesktopSession actor = session(role);
-                KeHoachDieuTriService service = new KeHoachDieuTriService(actor);
-                for (Call mutation : mutations(service))
-                    rejects(role == VaiTroHeThong.DOCTOR ? KeHoachDieuTriKhongKhaDungException.class : AccessDeniedException.class, mutation);
-                Class<? extends Throwable> readFailure = role == VaiTroHeThong.DOCTOR || role == VaiTroHeThong.SYSTEM_ADMIN
-                        ? KeHoachDieuTriKhongKhaDungException.class : AccessDeniedException.class;
-                rejects(readFailure, service::danhSach);
-                rejects(readFailure, () -> service.chiTiet("KH01"));
 
-                actor.logout();
+    private static <T> T proxy(Class<T> type, InvocationHandler handler) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, handler));
+    }
+
+    public static void main(String[] args) throws Exception {
+        rejects(IllegalArgumentException.class, () -> new KeHoachDieuTriService(null));
+        int[] opens = {0};
+        SQLException offline = new SQLException("Synthetic offline");
+        for (VaiTroHeThong role : VaiTroHeThong.values()) {
+            DesktopSession actor = session(role);
+            KeHoachDieuTriService service = new KeHoachDieuTriService(actor, () -> {
+                opens[0]++;
+                throw offline;
+            });
+            if (role == VaiTroHeThong.DOCTOR) {
+                for (Call mutation : mutations(service)) rejects(SQLException.class, mutation);
+                rejects(IllegalArgumentException.class, () -> service.huyBuoc(0, ""));
+            } else {
                 for (Call mutation : mutations(service)) rejects(AccessDeniedException.class, mutation);
-                rejects(AccessDeniedException.class, service::danhSach);
-                rejects(AccessDeniedException.class, () -> service.chiTiet("KH01"));
             }
-            // PR118 sessions carry a verifier that may open JDBC. Disabled treatment
-            // operations must terminate locally even when that verifier is bound.
-            for (VaiTroHeThong role : VaiTroHeThong.values()) {
-                DesktopSession actor = session(role);
-                actor.bindCurrentAccountCheck(ignored -> {
-                    throw new AssertionError("Disabled operation invoked JDBC-backed verifier");
-                });
-                KeHoachDieuTriService service = new KeHoachDieuTriService(actor);
-                for (Call mutation : mutations(service))
-                    rejects(role == VaiTroHeThong.DOCTOR ? KeHoachDieuTriKhongKhaDungException.class : AccessDeniedException.class, mutation);
-                Class<? extends Throwable> readFailure = role == VaiTroHeThong.DOCTOR || role == VaiTroHeThong.SYSTEM_ADMIN
-                        ? KeHoachDieuTriKhongKhaDungException.class : AccessDeniedException.class;
-                rejects(readFailure, service::danhSach);
-                rejects(readFailure, () -> service.chiTiet("KH01"));
-            }
-            // No argument validation can turn an unauthorized request into apparent success.
-            KeHoachDieuTriService admin = new KeHoachDieuTriService(session(VaiTroHeThong.SYSTEM_ADMIN));
-            rejects(AccessDeniedException.class, () -> admin.taoKeHoach(null,null,null,null,null));
-            rejects(AccessDeniedException.class, () -> admin.themBuoc(null,null,null,null,null));
-            rejects(AccessDeniedException.class, () -> admin.hoanThanhBuoc(0,null,null));
-            rejects(AccessDeniedException.class, () -> admin.huyBuoc(0,null));
-            rejects(AccessDeniedException.class, () -> admin.hoanThanhKeHoach(null));
-            rejects(AccessDeniedException.class, () -> admin.huyKeHoach(null,null));
-            check(driver.attempts == 0, "Zero JDBC attempts across denials and unavailable operations");
-            check(new KeHoachDieuTriKhongKhaDungException().getCause() == null, "No SQL cause in unavailable error");
-            System.out.println("PASS: H2 fail-closed boundary (" + checks + " checks; no JDBC/database).");
-        } finally {
-            DriverManager.deregisterDriver(driver);
+            Class<? extends Throwable> readFailure =
+                    role == VaiTroHeThong.DOCTOR || role == VaiTroHeThong.SYSTEM_ADMIN
+                            ? SQLException.class : AccessDeniedException.class;
+            rejects(readFailure, service::danhSach);
+            rejects(readFailure, () -> service.chiTiet("KH01"));
+
+            actor.logout();
+            for (Call mutation : mutations(service)) rejects(AccessDeniedException.class, mutation);
+            rejects(AccessDeniedException.class, service::danhSach);
+            rejects(AccessDeniedException.class, () -> service.chiTiet("KH01"));
         }
+        check(opens[0] == 13, "Only authorized, valid requests may open JDBC");
+        checkCancellation(true, false, List.of("begin", "ownership", "cancel plan", "cancel pending steps",
+                "audit", "commit", "close"));
+        checkCancellation(false, false, List.of("begin", "ownership", "rollback", "close"));
+        checkCancellation(true, true, List.of("begin", "ownership", "cancel plan", "cancel pending steps",
+                "audit", "rollback", "close"));
+        System.out.println("PASS: Treatment plan authorization and transactions (" + checks + " checks).");
     }
 }

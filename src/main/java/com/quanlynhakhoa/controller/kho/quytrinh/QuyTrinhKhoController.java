@@ -13,10 +13,12 @@ import javax.swing.table.DefaultTableModel;
 public final class QuyTrinhKhoController {
     private final QuyTrinhKhoPanel view;
     private final QuyTrinhKhoService service;
+    private final HoanTraKhoController hoanTra;
 
     public QuyTrinhKhoController(QuyTrinhKhoPanel view, QuyTrinhKhoService service) {
         this.view = view;
         this.service = service;
+        hoanTra = new HoanTraKhoController(view.returnTab(), service);
         view.receipt().save().addActionListener(event -> saveReceipt());
         view.receipt().refresh().addActionListener(event -> loadReceipt());
         view.issue().save().addActionListener(event -> saveIssue());
@@ -30,12 +32,11 @@ public final class QuyTrinhKhoController {
     }
 
     private void loadSelected() {
-        switch (view.tabs().getSelectedIndex()) {
-            case 0 -> loadReceipt();
-            case 1 -> loadIssue();
-            case 2 -> loadStocktake();
-            default -> { }
-        }
+        var selected = view.tabs().getSelectedComponent();
+        if (selected == view.receipt()) loadReceipt();
+        else if (selected == view.issue()) loadIssue();
+        else if (selected == view.stocktake()) loadStocktake();
+        else if (selected == view.returnTab()) hoanTra.loadInitial();
     }
 
     private void loadReceipt() {
@@ -86,11 +87,12 @@ public final class QuyTrinhKhoController {
         try {
             var f = view.stocktake();
             int actual = Integer.parseInt(f.actual().getText().trim());
-            String id = f.maPhieu().getText(), lot = f.maLo().getText(), reason = f.reason().getText();
+            String id = f.maPhieu().getText(), lot = f.maLo().getText(), reason = f.reason().getText(), type = f.adjustmentType();
             async(() -> {
-                service.guiKiemKe(id, lot, actual, reason);
+                if ("KIEM_KE".equals(type)) service.guiKiemKe(id, lot, actual, reason);
+                else service.guiHuy(id, lot, type, actual, reason);
                 return null;
-            }, x -> { JOptionPane.showMessageDialog(view, "Đã gửi yêu cầu kiểm kê."); loadStocktake(); });
+            }, x -> { JOptionPane.showMessageDialog(view, "Đã gửi phiếu điều chỉnh kho."); loadStocktake(); });
         } catch (RuntimeException error) {
             showError(error);
         }
@@ -98,16 +100,16 @@ public final class QuyTrinhKhoController {
 
     private void approveStocktake() {
         String id = view.stocktake().selectedId();
-        if (id == null) { showError(new IllegalArgumentException("Chọn phiếu kiểm kê cần duyệt.")); return; }
+        if (id == null) { showError(new IllegalArgumentException("Chọn phiếu điều chỉnh cần duyệt.")); return; }
         int choice = JOptionPane.showConfirmDialog(view, "Duyệt phiếu " + id + "? Tồn kho sẽ được điều chỉnh nếu dữ liệu chưa thay đổi.",
                 "Xác nhận điều chỉnh kho", JOptionPane.OK_CANCEL_OPTION);
         if (choice != JOptionPane.OK_OPTION) return;
-        async(() -> { service.duyetKiemKe(id); return null; }, x -> { JOptionPane.showMessageDialog(view, "Đã duyệt kiểm kê và cập nhật tồn kho."); loadStocktake(); });
+        async(() -> { service.duyetKiemKe(id); return null; }, x -> { JOptionPane.showMessageDialog(view, "Đã duyệt phiếu và cập nhật tồn kho."); loadStocktake(); });
     }
 
     private void rejectStocktake() {
         String id = view.stocktake().selectedId();
-        if (id == null) { showError(new IllegalArgumentException("Chọn phiếu kiểm kê cần từ chối.")); return; }
+        if (id == null) { showError(new IllegalArgumentException("Chọn phiếu điều chỉnh cần từ chối.")); return; }
         String reason = JOptionPane.showInputDialog(view, "Lý do từ chối phiếu " + id + ":");
         if (reason == null) return;
         async(() -> { service.tuChoiKiemKe(id, reason); return null; }, x -> { JOptionPane.showMessageDialog(view, "Đã từ chối phiếu kiểm kê."); loadStocktake(); });

@@ -13,10 +13,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'STOP: Maven compile failed.' }
     $out = Join-Path $repo 'target/emergency-kit-rules-test'
     [System.IO.Directory]::CreateDirectory($out) | Out-Null
-    $source = 'src/test/java/com/quanlynhakhoa/nghiepvu/kho/hopcapcuu/EmergencyKitRulesSelfTest.java'
+    $source = 'src/test/java/com/quanlynhakhoa/service/kho/hopcapcuu/EmergencyKitRulesSelfTest.java'
     & javac --release 21 -encoding UTF-8 -cp (Join-Path $repo 'target/classes') -d $out $source
     if ($LASTEXITCODE -ne 0) { throw 'STOP: emergency-kit self-test compile failed.' }
     $classpath = (Join-Path $repo 'target/classes') + ';' + $out
-    & java -cp $classpath 'com.quanlynhakhoa.nghiepvu.kho.hopcapcuu.EmergencyKitRulesSelfTest'
+    & java -cp $classpath 'com.quanlynhakhoa.service.kho.hopcapcuu.EmergencyKitRulesSelfTest'
     if ($LASTEXITCODE -ne 0) { throw 'STOP: emergency-kit self-test failed.' }
 } finally { Pop-Location }

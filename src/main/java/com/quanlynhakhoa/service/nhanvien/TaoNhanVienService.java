@@ -66,18 +66,27 @@ public final class TaoNhanVienService {
     }
 
     public static YeuCauTaoNhanVien validate(YeuCauTaoNhanVien input) {
+        return validateProfile(input, true);
+    }
+
+    public static YeuCauTaoNhanVien validateEdit(YeuCauTaoNhanVien input) {
+        return validateProfile(input, false);
+    }
+
+    private static YeuCauTaoNhanVien validateProfile(YeuCauTaoNhanVien input, boolean creating) {
         Objects.requireNonNull(input, "input");
-        String id = trimmed(input.employeeId()).toUpperCase(Locale.ROOT);
+        String id = creating ? trimmed(input.employeeId()).toUpperCase(Locale.ROOT) : input.employeeId();
         String name = trimmed(input.fullName());
         String phone = trimmed(input.phone());
         String job = trimmed(input.jobTitle()).toUpperCase(Locale.ROOT);
         String gender = optional(input.gender());
         String email = optional(input.email());
         String specialty = optional(input.specialty());
-        LocalDate joined = input.joinedAt() == null ? LocalDate.now() : input.joinedAt();
+        LocalDate today = LocalDate.now();
+        LocalDate joined = creating && input.joinedAt() == null ? today : input.joinedAt();
         LocalDate birth = input.birthDate();
 
-        if (!ID.matcher(id).matches()) {
+        if (creating && !ID.matcher(id).matches()) {
             throw new IllegalArgumentException("Mã nhân viên gồm 1–10 chữ in hoa hoặc số.");
         }
         if (name.isBlank() || name.length() > 100) {
@@ -86,7 +95,7 @@ public final class TaoNhanVienService {
         if (!PHONE.matcher(phone).matches()) {
             throw new IllegalArgumentException("Số điện thoại phải có 10 chữ số và bắt đầu bằng 0.");
         }
-        if (!JOB_TITLES.contains(job)) {
+        if (creating && !JOB_TITLES.contains(job)) {
             throw new IllegalArgumentException("Chức danh không hợp lệ. Không tạo nhân viên AD tại đây.");
         }
         if (gender != null) {
@@ -99,10 +108,11 @@ public final class TaoNhanVienService {
         if (specialty != null && specialty.length() > 200) {
             throw new IllegalArgumentException("Chuyên môn tối đa 200 ký tự.");
         }
-        if (joined.isAfter(LocalDate.now())) {
+        if (creating && joined.isAfter(today)) {
             throw new IllegalArgumentException("Ngày vào làm không được ở tương lai khi đang làm việc.");
         }
-        if (birth != null && (birth.isAfter(LocalDate.now()) || birth.isAfter(joined))) {
+        if (birth != null && (birth.getYear() < 1 || birth.isAfter(today)
+                || (joined != null && birth.isAfter(joined)))) {
             throw new IllegalArgumentException("Ngày sinh không hợp lệ.");
         }
         return new YeuCauTaoNhanVien(id, name, phone, job, birth, gender, email, joined, specialty);

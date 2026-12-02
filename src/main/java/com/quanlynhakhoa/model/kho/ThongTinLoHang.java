@@ -13,6 +13,10 @@ public class ThongTinLoHang {
     public static final String HAN_TAT_CA = "ALL";
     public static final String HAN_HET_HAN = "HET_HAN";
     public static final String HAN_CON_HAN = "CON_HAN";
+    public static final String HAN_SAP_HET = "SAP_HET_HAN";
+    private String trangThaiTon;
+
+    public void setTrangThaiTon(String status) { trangThaiTon = status; }
 
     private String tenHang;
     private String tenNhaCungCap;
@@ -58,10 +62,11 @@ public class ThongTinLoHang {
     public String getLoaiHangHienThi() { return loHang.getMaThuoc() != null ? "Thuốc" : "Vật tư"; }
 
     public boolean daHetHan(LocalDate ngay) {
-        return loHang.getHanSuDung() != null && loHang.getHanSuDung().isBefore(ngay);
+        return loHang.getHanSuDung() != null && !loHang.getHanSuDung().isAfter(ngay);
     }
 
     public String getTinhTrangHan() {
+        if (trangThaiTon != null) return trangThaiTon;
         if (loHang.getHanSuDung() == null) return "Không có HSD";
         return daHetHan(LocalDate.now()) ? "Đã hết hạn" : "Còn hạn";
     }

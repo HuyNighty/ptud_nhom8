@@ -167,6 +167,11 @@ public final class DevSetup {
                 }
             }
 
+            stage = "install final integration schema and scoped grants";
+            try (Connection dev = DriverManager.getConnection(devUrl, adminUser, adminPassword)) {
+                FinalDevSql.install(dev, root, database);
+            }
+
             stage = "verify real JDBC login";
             JdbcAuthService auth = new JdbcAuthService(
                     () -> DriverManager.getConnection(devUrl, sqlUser, sqlPassword),

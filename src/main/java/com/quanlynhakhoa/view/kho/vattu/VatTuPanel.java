@@ -68,7 +68,7 @@ public final class VatTuPanel extends JPanel {
         north.add(toolbar, BorderLayout.SOUTH);
         add(north, BorderLayout.NORTH);
 
-        String[] columns = {"Mã vật tư", "Tên vật tư", "Đơn vị", "Mô tả", "Tồn kho", "Định mức", "Mức tồn", "Hạn gần nhất", "Đã đặt"};
+        String[] columns = {"Mã vật tư", "Tên vật tư", "Đơn vị", "Mô tả", "Tồn khả dụng", "Định mức", "Mức tồn", "Hạn gần nhất", "Đã đặt"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override public boolean isCellEditable(int row, int column) { return false; }
         };

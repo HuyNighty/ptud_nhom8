@@ -2,6 +2,7 @@ package com.quanlynhakhoa.dao.dieutri;
 
 import java.lang.reflect.*;
 import java.sql.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -17,7 +18,7 @@ public final class UmlEntityDaoBindingSelfTest {
     }
     private static final class Probe implements InvocationHandler {
         final List<Call> calls = new ArrayList<>();
-        boolean rejectVisit, rejectDetail;
+        boolean rejectVisit, rejectDetail, activePlan;
         Connection connection() {
             return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Connection.class}, this);
         }
@@ -49,8 +50,12 @@ public final class UmlEntityDaoBindingSelfTest {
                         public Object invoke(Object p, Method m, Object[] args) {
                             return switch (m.getName()) {
                                 case "next" -> cursor++ == 0 && !call.sql.startsWith("SELECT maHoaDon")
+                                        && (activePlan || !call.sql.startsWith("SELECT 1 FROM dbo.KeHoachDieuTri"))
                                         && !(rejectVisit && call.sql.startsWith("SELECT 1 FROM dbo.PhieuKham"));
                                 case "getString" -> "QA_NV";
+                                case "getInt" -> 5;
+                                case "getBigDecimal" -> BigDecimal.valueOf(125000);
+                                case "getBoolean" -> true;
                                 case "close" -> null;
                                 default -> throw new AssertionError(m.getName());
                             };
@@ -74,6 +79,7 @@ public final class UmlEntityDaoBindingSelfTest {
         Call inserted = plan.find("INSERT INTO dbo.KeHoachDieuTri");
         check(new ArrayList<>(inserted.values.values()).equals(List.of("QA_KH", "QA_HS", "QA_PK",
                 java.sql.Date.valueOf(date), "Mục tiêu thử", "QA_NV")), "Plan binds retain their original order and JDBC types");
+        check(inserted.sql.contains("'CHO_DONG_Y'"), "New plans wait for consent");
         Call ownership = plan.find("SELECT 1 FROM dbo.PhieuKham");
         check(ownership.values.equals(Map.of(1,"QA_PK",2,"QA_HS")), "Visit/chart ownership predicate retained");
         check(ownership.sql.contains("UPDLOCK,HOLDLOCK"), "Existing ownership lock retained");
@@ -87,6 +93,7 @@ public final class UmlEntityDaoBindingSelfTest {
         Probe detail = new Probe();
         dao.themChiTiet(detail.connection(), "QA_TK", "QA_KH", "QA_DV", "R16", date, null);
         Call line = detail.find("INSERT INTO dbo.ChiTietDieuTri");
+        check(line.sql.contains("'CHO_DONG_Y'"), "Added steps require consent");
         check(line.values.size() == 7 && line.values.get(1).equals("QA_KH") && line.values.get(2).equals("QA_DV"), "Detail foreign keys retained");
         check(line.values.get(3).equals("R16") && line.values.get(4).equals(java.sql.Date.valueOf(date)), "Tooth and planned-date bindings retained");
         check(line.values.containsKey(5) && line.values.get(5) == null, "Nullable note remains SQL NULL");
@@ -99,12 +106,31 @@ public final class UmlEntityDaoBindingSelfTest {
             throw new AssertionError("Invalid visit ownership accepted");
         } catch (IllegalArgumentException expected) { checks++; }
         check(!denied.has("INSERT INTO"), "Denied ownership must prevent all writes");
+        Probe duplicate = new Probe();
+        duplicate.activePlan = true;
+        try {
+            dao.taoKeHoach(duplicate.connection(), "QA_TK", "QA_KH", "QA_HS", "QA_PK", date, "Mục tiêu");
+            throw new AssertionError("Second active plan accepted");
+        } catch (IllegalArgumentException expected) { checks++; }
+        check(!duplicate.has("INSERT INTO"), "Duplicate active plan prevents writes and audit");
         Probe stale = new Probe(); stale.rejectDetail = true;
         try {
             dao.themChiTiet(stale.connection(), "QA_TK", "QA_KH", "QA_DV", "R16", date, "Ghi chú");
             throw new AssertionError("Failed plan/service predicate accepted");
         } catch (IllegalArgumentException expected) { checks++; }
         check(!stale.has("INSERT INTO dbo.NhatKyThaoTac"), "Rejected detail does not produce success audit");
+        Probe approval = new Probe();
+        dao.dongYDieuTri(approval.connection(), "QA_TK", "QA_KH", Map.of(5, BigDecimal.valueOf(125000)));
+        Call frozen = approval.find("UPDATE d SET d.donGiaChot");
+        check(frozen.sql.contains("v.donGia") && frozen.sql.contains("'CHO_DONG_Y'"),
+                "Approval freezes only proposed rows from the catalog");
+        check(approval.has("INSERT INTO dbo.NhatKyThaoTac"), "Consent is audited");
+        Probe changedPrice = new Probe();
+        try {
+            dao.dongYDieuTri(changedPrice.connection(), "QA_TK", "QA_KH", Map.of(5, BigDecimal.ONE));
+            throw new AssertionError("Unreviewed price accepted");
+        } catch (com.quanlynhakhoa.model.dieutri.KeHoachDieuTriDaThayDoiException expected) { checks++; }
+        check(!changedPrice.has("UPDATE"), "Price changes prevent any consent writes");
         System.out.println("PASS UmlEntityDaoBindingSelfTest: " + checks + " binding, ownership, locking and audit checks; no database.");
     }
 }

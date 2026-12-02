@@ -19,6 +19,7 @@ $required = @(
     [pscustomobject]@{ Table='PhanCong'; Privilege='INSERT'; Column=$null }
     [pscustomobject]@{ Table='PhanCong'; Privilege='UPDATE'; Column='trangThai' }
     [pscustomobject]@{ Table='PhanCong'; Privilege='UPDATE'; Column='lyDoHuy' }
+    [pscustomobject]@{ Table='PhanCong'; Privilege='UPDATE'; Column='maCa' }
     [pscustomobject]@{ Table='NhatKyThaoTac'; Privilege='INSERT'; Column=$null }
 )
 if ($Plan) { return $required } # Offline matrix only; no SQL connection, no readiness claim.
@@ -148,10 +149,10 @@ function Assert-Boundary {
             (Get-AppPermission ('dbo.' + $table) 'OBJECT' 'DELETE') -ne 0) { throw ('Unexpected broad rights on ' + $table) }
     }
     if ((Get-AppPermission 'dbo.PhanCong' 'OBJECT' 'UPDATE') -ne 0) { throw 'Unexpected table-wide UPDATE on PhanCong.' }
-    foreach ($column in @('maPhanCong','maNhanVien','maCa','ngayLam','nhiemVu','maPhanCongGoc')) {
+    foreach ($column in @('maPhanCong','maNhanVien','ngayLam','nhiemVu','maPhanCongGoc')) {
         if ((Get-AppPermission 'dbo.PhanCong' 'OBJECT' 'UPDATE' $column) -ne 0) { throw ('Unexpected UPDATE on PhanCong.' + $column) }
     }
-    foreach ($column in @('trangThai','lyDoHuy')) {
+    foreach ($column in @('trangThai','lyDoHuy','maCa')) {
         if ([int](Invoke-Scalar "SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID('dbo.PhanCong') AND name='$column'") -ne 1) { throw ('Required column missing: ' + $column) }
     }
     # Never turn an explicit DENY into a column GRANT. User/role/public token checked.

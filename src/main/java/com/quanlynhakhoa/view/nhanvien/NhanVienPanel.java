@@ -9,6 +9,7 @@ import com.quanlynhakhoa.security.DesktopSession;
 import com.quanlynhakhoa.model.nhanvien.DongDanhSachNhanVien;
 import com.quanlynhakhoa.service.nhanvien.DanhSachNhanVienService;
 import com.quanlynhakhoa.service.nhanvien.TaoNhanVienService;
+import com.quanlynhakhoa.service.nhansu.HoSoNhanVienService;
 import com.quanlynhakhoa.model.nhanvien.YeuCauTaoNhanVien;
 import com.quanlynhakhoa.model.nhanvien.NhanChucDanh;
 import com.quanlynhakhoa.security.AuthorizationService;
@@ -52,12 +53,15 @@ public final class NhanVienPanel extends JPanel implements RefreshableFeature {
     private final DesktopSession session;
     private final DanhSachNhanVienService service;
     private final TaoNhanVienService boTao;
+    private final HoSoNhanVienService hoSo;
     private final AuthorizationService authorization = new AuthorizationService(new RolePermissionPolicy());
     private final JTextField txtTuKhoa = new JTextField(20);
     private final JComboBox<TrangThaiNhanVien> cmbStatus = new JComboBox<>();
     private final JButton btnTimKiem = new JButton("Tìm kiếm");
     private final JButton btnLamMoi = new JButton("Làm mới");
     private final JButton btnTao = new JButton("Thêm nhân viên");
+    private final JButton btnSua = new JButton("Sửa hồ sơ");
+    private final JButton btnNghiViec = new JButton("Nghỉ việc");
     private final JLabel lblTrangThai = new JLabel("Chưa tải dữ liệu");
     private final JLabel lblChiTiet = new JLabel("Chọn một nhân viên để xem thông tin.");
     private final EmployeeTableModel tableModel = new EmployeeTableModel();
@@ -74,6 +78,7 @@ public final class NhanVienPanel extends JPanel implements RefreshableFeature {
         this.session = Objects.requireNonNull(session, "session");
         this.service = Objects.requireNonNull(service, "service");
         this.boTao = new TaoNhanVienService(session, TeamDevConnection::open);
+        this.hoSo = new HoSoNhanVienService(session, TeamDevConnection::open);
         setLayout(new BorderLayout(0, 16));
         setBackground(new Color(245, 248, 252));
         setBorder(new EmptyBorder(24, 26, 24, 26));
@@ -110,6 +115,8 @@ public final class NhanVienPanel extends JPanel implements RefreshableFeature {
         filters.add(btnTimKiem);
         filters.add(btnLamMoi);
         filters.add(btnTao);
+        filters.add(btnSua);
+        filters.add(btnNghiViec);
         body.add(filters, BorderLayout.NORTH);
 
         table.setRowHeight(30);
@@ -118,7 +125,10 @@ public final class NhanVienPanel extends JPanel implements RefreshableFeature {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getTableHeader().setReorderingAllowed(false);
         table.getSelectionModel().addListSelectionListener(event -> {
-            if (!event.getValueIsAdjusting()) showSelected();
+            if (!event.getValueIsAdjusting()) {
+                showSelected();
+                updateControls();
+            }
         });
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(BorderFactory.createLineBorder(new Color(220, 231, 242)));
@@ -133,11 +143,14 @@ public final class NhanVienPanel extends JPanel implements RefreshableFeature {
         body.add(footer, BorderLayout.SOUTH);
         add(body, BorderLayout.CENTER);
 
-        btnTao.addActionListener(event -> createEmployee());
+        btnTao.addActionListener(event -> employeeForm(null));
+        btnSua.addActionListener(event -> editEmployee());
+        btnNghiViec.addActionListener(event -> departEmployee());
         btnTimKiem.addActionListener(event -> load());
         btnLamMoi.addActionListener(event -> { txtTuKhoa.setText(""); cmbStatus.setSelectedIndex(0); load(); });
         txtTuKhoa.addActionListener(event -> load());
         cmbStatus.addActionListener(event -> load());
+        updateControls();
         if (autoLoad) load();
     }
 
@@ -217,10 +230,67 @@ public final class NhanVienPanel extends JPanel implements RefreshableFeature {
         btnLamMoi.setEnabled(ready);
         txtTuKhoa.setEnabled(ready);
         cmbStatus.setEnabled(ready);
-        btnTao.setEnabled(ready && authorization.can(session, Quyen.WORKFORCE_MANAGE));
+        boolean manage = ready && authorization.can(session, Quyen.WORKFORCE_MANAGE);
+        var selected = selectedEmployee();
+        btnTao.setEnabled(manage);
+        btnSua.setEnabled(manage && selected != null);
+        btnNghiViec.setEnabled(manage && selected != null && selected.status() == TrangThaiNhanVien.DANG_LAM_VIEC
+                && selected.accountRole() != VaiTroHeThong.SYSTEM_ADMIN && !session.accountId().equals(selected.accountId()));
     }
 
-    private void createEmployee() {
+    private void editEmployee() {
+        var selected = selectedEmployee();
+        if (!btnSua.isEnabled() || selected == null) return;
+        creating = true;
+        updateControls();
+        lblTrangThai.setText("Đang tải hồ sơ…");
+        new SwingWorker<YeuCauTaoNhanVien, Void>() {
+            @Override protected YeuCauTaoNhanVien doInBackground() throws Exception {
+                return hoSo.profile(selected.employeeId());
+            }
+
+            @Override protected void done() {
+                creating = false;
+                updateControls();
+                try {
+                    var row = get();
+                    if (session.isActive()) {
+                        lblTrangThai.setText("Hồ sơ " + row.employeeId());
+                        employeeForm(row);
+                    }
+                } catch (InterruptedException failure) {
+                    Thread.currentThread().interrupt();
+                    lblTrangThai.setText("Tải hồ sơ bị gián đoạn.");
+                } catch (ExecutionException | CancellationException failure) {
+                    showWriteError(failure, "Không thể tải hồ sơ nhân viên.");
+                } finally {
+                    if (reloadPending && !creating) {
+                        reloadPending = false;
+                        load();
+                    }
+                }
+            }
+        }.execute();
+    }
+
+    private void departEmployee() {
+        var selected = selectedEmployee();
+        if (!btnNghiViec.isEnabled() || selected == null) return;
+        JTextField reason = new JTextField(28);
+        JPanel form = new JPanel(new BorderLayout(0, 8));
+        form.add(new JLabel("Lý do nghỉ việc của " + selected.fullName()), BorderLayout.NORTH);
+        form.add(reason, BorderLayout.CENTER);
+        form.add(new JLabel("Tài khoản liên kết sẽ bị vô hiệu hóa."), BorderLayout.SOUTH);
+        if (JOptionPane.showConfirmDialog(this, form, "Xác nhận nghỉ việc",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return;
+        String note = reason.getText();
+        saveEmployee("Đang xử lý nghỉ việc…", "Đã hoàn tất nghỉ việc", () -> {
+            hoSo.depart(selected.employeeId(), note);
+            return "Đã ghi nhận nghỉ việc cho " + selected.fullName() + ".";
+        });
+    }
+
+    private void employeeForm(YeuCauTaoNhanVien existing) {
         if (!session.isActive() || loading || creating ||
                 !authorization.can(session, Quyen.WORKFORCE_MANAGE)) return;
 
@@ -233,6 +303,21 @@ public final class NhanVienPanel extends JPanel implements RefreshableFeature {
         JTextField txtEmail = new JTextField(24);
         JTextField txtJoined = new JTextField(LocalDate.now().toString(), 10);
         JTextField txtSpecialty = new JTextField(24);
+        boolean editing = existing != null;
+        if (editing) {
+            txtId.setText(existing.employeeId());
+            txtId.setEditable(false);
+            txtName.setText(existing.fullName());
+            txtPhone.setText(existing.phone());
+            cmbJob.addItem(existing.jobTitle());
+            cmbJob.setSelectedItem(existing.jobTitle());
+            cmbJob.setEnabled(false);
+            txtBirth.setText(Objects.toString(existing.birthDate(), ""));
+            cmbGender.setSelectedItem(Objects.toString(existing.gender(), ""));
+            txtEmail.setText(existing.email());
+            txtJoined.setText(Objects.toString(existing.joinedAt(), ""));
+            txtSpecialty.setText(existing.specialty());
+        }
 
         JPanel form = new JPanel(new GridLayout(0, 2, 10, 9));
         form.add(new JLabel("Mã nhân viên (*):")); form.add(txtId);
@@ -242,62 +327,66 @@ public final class NhanVienPanel extends JPanel implements RefreshableFeature {
         form.add(new JLabel("Ngày sinh (yyyy-MM-dd):")); form.add(com.quanlynhakhoa.view.hethong.DateInput.wrap(txtBirth,"ngày sinh",java.time.format.DateTimeFormatter.ISO_LOCAL_DATE,LocalDate.now().minusYears(120),LocalDate.now()));
         form.add(new JLabel("Giới tính:")); form.add(cmbGender);
         form.add(new JLabel("Email:")); form.add(txtEmail);
-        form.add(new JLabel("Ngày vào làm (yyyy-MM-dd):")); form.add(com.quanlynhakhoa.view.hethong.DateInput.iso(txtJoined,"ngày vào làm"));
+        form.add(new JLabel("Ngày vào làm (yyyy-MM-dd):")); form.add(editing ? new JLabel(txtJoined.getText())
+                : com.quanlynhakhoa.view.hethong.DateInput.iso(txtJoined,"ngày vào làm"));
         form.add(new JLabel("Chuyên môn:")); form.add(txtSpecialty);
 
-        int choice = JOptionPane.showConfirmDialog(this, form, "Thêm nhân viên (chưa cấp tài khoản)",
+        int choice = JOptionPane.showConfirmDialog(this, form,
+                editing ? "Sửa hồ sơ nhân viên" : "Thêm nhân viên (chưa cấp tài khoản)",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (choice != JOptionPane.OK_OPTION) return;
 
         final YeuCauTaoNhanVien request;
         try {
-            request = TaoNhanVienService.validate(new YeuCauTaoNhanVien(
+            var input = new YeuCauTaoNhanVien(
                     txtId.getText(), txtName.getText(), txtPhone.getText(),
                     (String) cmbJob.getSelectedItem(), parseOptionalDate(txtBirth.getText()),
                     (String) cmbGender.getSelectedItem(), txtEmail.getText(),
-                    parseOptionalDate(txtJoined.getText()), txtSpecialty.getText()));
+                    parseOptionalDate(txtJoined.getText()), txtSpecialty.getText());
+            request = editing ? TaoNhanVienService.validateEdit(input) : TaoNhanVienService.validate(input);
         } catch (IllegalArgumentException error) {
             JOptionPane.showMessageDialog(this, error.getMessage(),
                     "Dữ liệu nhân viên chưa hợp lệ", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
+        if (editing) {
+            saveEmployee("Đang lưu hồ sơ…", "Đã cập nhật hồ sơ", () -> {
+                hoSo.update(request, existing);
+                return "Đã cập nhật hồ sơ " + existing.employeeId() + ".";
+            });
+        } else {
+            saveEmployee("Đang tạo nhân viên...", "Tạo nhân viên thành công", () ->
+                    "Đã tạo nhân viên " + boTao.create(request)
+                    + ".\nChuyển sang Tài khoản để cấp tài khoản cho nhân viên này.");
+        }
+    }
+
+    private void saveEmployee(String progress, String successTitle, java.util.concurrent.Callable<String> task) {
         creating = true;
         updateControls();
-        lblTrangThai.setText("Đang tạo nhân viên...");
+        lblTrangThai.setText(progress);
         new SwingWorker<String, Void>() {
-            @Override protected String doInBackground() throws Exception {
-                return boTao.create(request);
-            }
+            @Override protected String doInBackground() throws Exception { return task.call(); }
 
             @Override protected void done() {
                 creating = false;
                 updateControls();
                 if (!session.isActive()) {
-                    lblTrangThai.setText("Phiên đăng nhập đã kết thúc. Hãy tải lại ở phiên mới.");
+                    reloadPending = false;
+                    load();
                     return;
                 }
                 try {
-                    String employeeId = get();
-                    JOptionPane.showMessageDialog(NhanVienPanel.this,
-                            "Đã tạo nhân viên " + employeeId
-                                    + ".\nChuyển sang Tài khoản để cấp tài khoản cho nhân viên này.",
-                            "Tạo nhân viên thành công", JOptionPane.INFORMATION_MESSAGE);
+                    String message = get();
+                    JOptionPane.showMessageDialog(NhanVienPanel.this, message, successTitle, JOptionPane.INFORMATION_MESSAGE);
                     reloadPending = false;
                     load();
                 } catch (InterruptedException failure) {
                     Thread.currentThread().interrupt();
-                    lblTrangThai.setText("Thao tác bị gián đoạn; hãy làm mới để xác minh.");
-                } catch (CancellationException failure) {
-                    lblTrangThai.setText("Thao tác bị gián đoạn; hãy làm mới để xác minh.");
-                } catch (ExecutionException failure) {
-                    Throwable cause = failure.getCause();
-                    String message = cause instanceof IllegalArgumentException
-                            ? cause.getMessage()
-                            : "Không thể tạo nhân viên. Kiểm tra quyền INSERT, kết nối SQL và thử lại.";
-                    lblTrangThai.setText(message);
-                    JOptionPane.showMessageDialog(NhanVienPanel.this, message,
-                            "Tạo nhân viên thất bại", JOptionPane.WARNING_MESSAGE);
+                    lblTrangThai.setText("Thao tác bị gián đoạn. Hãy làm mới để xác minh.");
+                } catch (ExecutionException | CancellationException failure) {
+                    showWriteError(failure, "Không thể lưu nhân viên. Kiểm tra kết nối hoặc quyền SQL và tải lại.");
                 } finally {
                     if (reloadPending && session.isActive()) {
                         reloadPending = false;
@@ -306,6 +395,13 @@ public final class NhanVienPanel extends JPanel implements RefreshableFeature {
                 }
             }
         }.execute();
+    }
+
+    private void showWriteError(Exception failure, String fallback) {
+        Throwable cause = failure.getCause();
+        String message = cause instanceof IllegalArgumentException ? cause.getMessage() : fallback;
+        lblTrangThai.setText(message);
+        JOptionPane.showMessageDialog(this, message, "Thao tác nhân viên thất bại", JOptionPane.WARNING_MESSAGE);
     }
 
     private static LocalDate parseOptionalDate(String text) {
@@ -317,10 +413,15 @@ public final class NhanVienPanel extends JPanel implements RefreshableFeature {
         }
     }
 
-    private void showSelected() {
+    private DongDanhSachNhanVien selectedEmployee() {
         int viewIndex = table.getSelectedRow();
-        if (viewIndex < 0) return;
-        DongDanhSachNhanVien row = tableModel.rowAt(table.convertRowIndexToModel(viewIndex));
+        return viewIndex < 0 || viewIndex >= table.getRowCount() ? null
+                : tableModel.rowAt(table.convertRowIndexToModel(viewIndex));
+    }
+
+    private void showSelected() {
+        var row = selectedEmployee();
+        if (row == null) return;
         lblChiTiet.setText("Nhân viên " + row.employeeId() + " · " + row.fullName()
                 + " · " + (row.hasAccount() ? "Tài khoản " + row.accountId() : "Chưa có tài khoản"));
     }

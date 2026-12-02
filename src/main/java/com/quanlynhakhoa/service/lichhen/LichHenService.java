@@ -7,6 +7,10 @@ import com.quanlynhakhoa.dao.benhnhan.BenhNhanDao;
 import com.quanlynhakhoa.dao.benhnhan.HoSoBenhAnDao;
 import com.quanlynhakhoa.service.benhnhan.DuLieuDaThayDoiException;
 import com.quanlynhakhoa.dao.lichhen.LichHenDao;
+import com.quanlynhakhoa.dao.dieutri.BaoMatKeHoachDieuTriDao;
+import com.quanlynhakhoa.enums.VaiTroHeThong;
+import com.quanlynhakhoa.security.AccessDeniedException;
+import com.quanlynhakhoa.security.JdbcSessionVerifier;
 import com.quanlynhakhoa.model.lichhen.BacSiChonLichHen;
 import com.quanlynhakhoa.entity.LichHen;
 import com.quanlynhakhoa.security.AuthorizationService;
@@ -21,9 +25,10 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 public class LichHenService {
-    public static final int THOI_LUONG_PHUT = 30;
+    private static final int BUOC_GIO_PHUT = 30;
 
     public static final int SO_NAM_DAT_TRUOC_TOI_DA = 1;
 
@@ -34,6 +39,7 @@ public class LichHenService {
     private final DesktopSession phienDangNhap;
     private final AuthorizationService phanQuyen = new AuthorizationService(new RolePermissionPolicy());
     private final LichHenDao lichHenDao = new LichHenDao();
+    private final BaoMatKeHoachDieuTriDao baoMatKeHoach = new BaoMatKeHoachDieuTriDao();
     private final HoSoBenhAnDao hoSoBenhAnDao = new HoSoBenhAnDao();
     private final BenhNhanDao benhNhanDao = new BenhNhanDao();
     private final TraCuuBenhNhan traCuuBenhNhan;
@@ -72,54 +78,147 @@ public class LichHenService {
         return traCuuBenhNhan.timBenhNhan(tuKhoa);
     }
 
-    public ArrayList<LocalTime> layGioTrong(String maBacSi, LocalDate ngay, String maLichHenDangDoi)
+    public ArrayList<LocalTime> layGioTrong(String maBacSi, LocalDate ngay, String maLichHenDangDoi, int thoiLuong)
             throws SQLException {
         phanQuyen.require(phienDangNhap, Quyen.APPOINTMENT_MANAGE);
+        LichHen.kiemTraThoiLuong(thoiLuong);
         kiemTraBacSiVaNgay(maBacSi, ngay);
 
-        ArrayList<LocalTime> danhSachGioTrong = new ArrayList<>();
         try (Connection ketNoi = lichHenDao.moKetNoi()) {
-            ArrayList<LocalTime[]> danhSachCa = lichHenDao.layCaLamViec(ketNoi, maBacSi, ngay);
-            ArrayList<LocalDateTime> danhSachGioDaHen = lichHenDao.layGioDaHen(ketNoi, maBacSi, ngay, maLichHenDangDoi);
+            return layGioTrong(ketNoi, maBacSi, ngay, maLichHenDangDoi, thoiLuong);
+        }
+    }
 
-            for (LocalTime[] motCa : danhSachCa) {
-                LocalTime gioBatDauCa = motCa[0];
-                LocalTime gioKetThucCa = motCa[1];
+    public List<Object[]> theoDoiTaiKhamDieuTri() throws SQLException {
+        if (!phanQuyen.can(phienDangNhap, Quyen.MEDICAL_RECORD_READ)) throw new AccessDeniedException();
+        try (Connection con = lichHenDao.moKetNoi()) {
+            JdbcSessionVerifier.verify(con, phienDangNhap, false);
+            String doctor = phienDangNhap.role() == VaiTroHeThong.DOCTOR
+                    ? baoMatKeHoach.bacSiDangLamViec(con, phienDangNhap.accountId()) : null;
+            return lichHenDao.theoDoiTaiKhamDieuTri(con, doctor, LocalDate.now());
+        }
+    }
 
-                LocalDateTime gioDangXet = ngay.atTime(gioBatDauCa);
-                LocalDateTime ketThucCa = ngay.atTime(gioKetThucCa);
-                while (!gioDangXet.plusMinutes(THOI_LUONG_PHUT).isAfter(ketThucCa)) {
-                    boolean daQuaGio = gioDangXet.isBefore(LocalDateTime.now());
-                    boolean biChong = biChongGio(gioDangXet, danhSachGioDaHen);
-                    boolean daCoTrongDanhSach = danhSachGioTrong.contains(gioDangXet.toLocalTime());
-                    if (!daQuaGio && !biChong && !daCoTrongDanhSach) {
-                        danhSachGioTrong.add(gioDangXet.toLocalTime());
-                    }
-                    gioDangXet = gioDangXet.plusMinutes(THOI_LUONG_PHUT);
+    public List<Object[]> theoDoiLichTaiKham() throws SQLException {
+        if (!phanQuyen.can(phienDangNhap, Quyen.APPOINTMENT_READ)) throw new AccessDeniedException();
+        try (Connection con = lichHenDao.moKetNoi()) {
+            JdbcSessionVerifier.verify(con, phienDangNhap, false);
+            return lichHenDao.theoDoiLichTaiKham(con, LocalDate.now());
+        }
+    }
+
+    public ArrayList<LocalTime> layGioTrongTaiKham(String maKeHoach, LocalDate ngay, int thoiLuong) throws SQLException {
+        yeuCauBacSiHenTaiKham();
+        LichHen.kiemTraThoiLuong(thoiLuong);
+        try (Connection con = lichHenDao.moKetNoi()) {
+            JdbcSessionVerifier.verify(con, phienDangNhap, false);
+            String bacSi = baoMatKeHoach.bacSiDangLamViec(con, phienDangNhap.accountId());
+            kiemTraBacSiVaNgay(bacSi, ngay);
+            baoMatKeHoach.benhNhanTaiKham(con, maKeHoach, bacSi);
+            return layGioTrong(con, bacSi, ngay, null, thoiLuong);
+        }
+    }
+
+    public String datLichTaiKham(String maKeHoach, LocalDateTime thoiGian, String noiDung, int thoiLuong) throws SQLException {
+        yeuCauBacSiHenTaiKham();
+        LichHen.kiemTraThoiLuong(thoiLuong);
+        String lyDo = kiemTraLyDo(noiDung, true);
+        String taiKhoan = phienDangNhap.accountId();
+        try (Connection con = lichHenDao.moKetNoi()) {
+            con.setAutoCommit(false);
+            try {
+                JdbcSessionVerifier.verify(con, phienDangNhap, true);
+                String bacSi = baoMatKeHoach.bacSiDangLamViec(con, taiKhoan);
+                kiemTraThoiGianHen(bacSi, thoiGian);
+                String benhNhan = baoMatKeHoach.benhNhanTaiKham(con, maKeHoach, bacSi);
+                kiemTraKhungGioConTrong(con, bacSi, thoiGian, null, thoiLuong);
+
+                LichHen lich = new LichHen(lichHenDao.taoMaLichHenMoi(con));
+                lich.setMaBenhNhan(benhNhan);
+                lich.setMaBacSi(bacSi);
+                lich.setThoiGianHen(thoiGian);
+                lich.setLyDoHen(lyDo);
+                lich.setThoiLuongPhut(thoiLuong);
+                lich.setMaKeHoach(maKeHoach);
+                lichHenDao.themLichHen(con, lich, taiKhoan);
+                lichHenDao.ghiNhatKy(con, taiKhoan, "Đặt lịch tái khám", lich.getMaLichHen(),
+                        "Kế hoạch " + maKeHoach + ", lúc " + thoiGian.format(DINH_DANG_NGAY_GIO));
+
+                yeuCauBacSiHenTaiKham();
+                con.commit();
+                return lich.getMaLichHen();
+            } catch (SQLException | RuntimeException loi) {
+                try {
+                    con.rollback();
+                } catch (SQLException loiRollback) {
+                    loi.addSuppressed(loiRollback);
                 }
+                throw loi;
+            }
+        }
+    }
+
+    private void yeuCauBacSiHenTaiKham() {
+        if (phienDangNhap == null || phienDangNhap.role() != VaiTroHeThong.DOCTOR
+                || !phanQuyen.can(phienDangNhap, Quyen.REEXAM_SCHEDULE)) {
+            throw new AccessDeniedException();
+        }
+    }
+
+    private ArrayList<LocalTime> layGioTrong(Connection ketNoi, String maBacSi, LocalDate ngay,
+                                             String maLichHenDangDoi, int thoiLuong) throws SQLException {
+        ArrayList<LocalTime> danhSachGioTrong = new ArrayList<>();
+        ArrayList<LocalTime[]> danhSachCa = lichHenDao.layCaLamViec(ketNoi, maBacSi, ngay);
+        ArrayList<LichHen> lichDaHen = lichHenDao.layLichCanKiemTra(ketNoi, maBacSi,
+                ngay.atStartOfDay(), ngay.plusDays(1).atStartOfDay(), maLichHenDangDoi, false);
+
+        for (LocalTime[] motCa : danhSachCa) {
+            LocalTime gioBatDauCa = motCa[0];
+            LocalTime gioKetThucCa = motCa[1];
+
+            LocalDateTime gioDangXet = ngay.atTime(gioBatDauCa);
+            LocalDateTime ketThucCa = ngay.atTime(gioKetThucCa);
+            while (!gioDangXet.plusMinutes(thoiLuong).isAfter(ketThucCa)) {
+                boolean daQuaGio = gioDangXet.isBefore(LocalDateTime.now());
+                boolean biChong = biChongGio(gioDangXet, gioDangXet.plusMinutes(thoiLuong), lichDaHen);
+                boolean daCoTrongDanhSach = danhSachGioTrong.contains(gioDangXet.toLocalTime());
+                if (!daQuaGio && !biChong && !daCoTrongDanhSach) {
+                    danhSachGioTrong.add(gioDangXet.toLocalTime());
+                }
+                gioDangXet = gioDangXet.plusMinutes(BUOC_GIO_PHUT);
             }
         }
         Collections.sort(danhSachGioTrong);
         return danhSachGioTrong;
     }
 
-    private boolean biChongGio(LocalDateTime gioBatDauMoi, ArrayList<LocalDateTime> danhSachGioDaHen) {
-        LocalDateTime gioKetThucMoi = gioBatDauMoi.plusMinutes(THOI_LUONG_PHUT);
-        for (LocalDateTime gioDaHen : danhSachGioDaHen) {
-            LocalDateTime gioKetThucDaHen = gioDaHen.plusMinutes(THOI_LUONG_PHUT);
-            if (gioBatDauMoi.isBefore(gioKetThucDaHen) && gioDaHen.isBefore(gioKetThucMoi)) {
+    private boolean biChongGio(LocalDateTime batDau, LocalDateTime ketThuc, ArrayList<LichHen> lichDaHen) {
+        for (LichHen lich : lichDaHen) {
+            LocalDateTime gioHen = lich.getThoiGianHen();
+            if (chongGio(batDau, ketThuc, gioHen, gioHen.plusMinutes(lich.getThoiLuongPhut()))) {
                 return true;
             }
         }
         return false;
     }
 
-    public String datLich(String maBenhNhan, String maBacSi, LocalDateTime thoiGianHen, String lyDoHen)
+    static boolean chongGio(LocalDateTime batDau, LocalDateTime ketThuc,
+                            LocalDateTime batDauCu, LocalDateTime ketThucCu) {
+        return batDau.isBefore(ketThucCu) && batDauCu.isBefore(ketThuc);
+    }
+
+    static boolean namTrongCa(LocalDateTime batDau, LocalDateTime ketThuc,
+                              LocalDateTime batDauCa, LocalDateTime ketThucCa) {
+        return !batDau.isBefore(batDauCa) && !ketThuc.isAfter(ketThucCa);
+    }
+
+    public String datLich(String maBenhNhan, String maBacSi, LocalDateTime thoiGianHen, String lyDoHen, int thoiLuong)
             throws SQLException {
         phanQuyen.require(phienDangNhap, Quyen.APPOINTMENT_MANAGE);
         if (maBenhNhan == null || maBenhNhan.isBlank()) {
             throw new IllegalArgumentException("Chọn bệnh nhân.");
         }
+        LichHen.kiemTraThoiLuong(thoiLuong);
         kiemTraThoiGianHen(maBacSi, thoiGianHen);
         lyDoHen = kiemTraLyDo(lyDoHen, false);
 
@@ -131,13 +230,14 @@ public class LichHenService {
         try (Connection ketNoi = lichHenDao.moKetNoi()) {
             ketNoi.setAutoCommit(false);
             try {
-                kiemTraKhungGioConTrong(ketNoi, maBacSi, thoiGianHen, null);
+                kiemTraKhungGioConTrong(ketNoi, maBacSi, thoiGianHen, null, thoiLuong);
 
                 LichHen lichHenMoi = new LichHen(lichHenDao.taoMaLichHenMoi(ketNoi));
                 lichHenMoi.setMaBenhNhan(maBenhNhan);
                 lichHenMoi.setMaBacSi(maBacSi);
                 lichHenMoi.setThoiGianHen(thoiGianHen);
                 lichHenMoi.setLyDoHen(lyDoHen);
+                lichHenMoi.setThoiLuongPhut(thoiLuong);
                 lichHenDao.themLichHen(ketNoi, lichHenMoi, phienDangNhap.accountId());
 
                 lichHenDao.ghiNhatKy(ketNoi, phienDangNhap.accountId(), "Đặt lịch hẹn", lichHenMoi.getMaLichHen(),
@@ -154,12 +254,13 @@ public class LichHenService {
         }
     }
 
-    public String doiLich(String maLichHenCu, String maBacSiMoi, LocalDateTime thoiGianMoi, String lyDoHen)
+    public String doiLich(String maLichHenCu, String maBacSiMoi, LocalDateTime thoiGianMoi, String lyDoHen, int thoiLuong)
             throws SQLException {
         phanQuyen.require(phienDangNhap, Quyen.APPOINTMENT_MANAGE);
         if (maLichHenCu == null || maLichHenCu.isBlank()) {
             throw new IllegalArgumentException("Chọn lịch hẹn cần đổi.");
         }
+        LichHen.kiemTraThoiLuong(thoiLuong);
         kiemTraThoiGianHen(maBacSiMoi, thoiGianMoi);
         lyDoHen = kiemTraLyDo(lyDoHen, false);
 
@@ -168,7 +269,7 @@ public class LichHenService {
             try {
                 LichHen lichHenCu = layLichHenConDaDat(ketNoi, maLichHenCu);
 
-                kiemTraKhungGioConTrong(ketNoi, maBacSiMoi, thoiGianMoi, maLichHenCu);
+                kiemTraKhungGioConTrong(ketNoi, maBacSiMoi, thoiGianMoi, maLichHenCu, thoiLuong);
 
                 yeuCauDaCapNhatTrangThai(lichHenDao.doiTrangThai(ketNoi, maLichHenCu, LichHen.DA_DOI_LICH, null), maLichHenCu);
 
@@ -177,7 +278,9 @@ public class LichHenService {
                 lichHenMoi.setMaBacSi(maBacSiMoi);
                 lichHenMoi.setThoiGianHen(thoiGianMoi);
                 lichHenMoi.setLyDoHen(lyDoHen);
+                lichHenMoi.setThoiLuongPhut(thoiLuong);
                 lichHenMoi.setMaLichHenGoc(maLichHenCu);
+                lichHenMoi.setMaKeHoach(lichHenCu.getMaKeHoach());
                 lichHenDao.themLichHen(ketNoi, lichHenMoi, phienDangNhap.accountId());
 
                 lichHenDao.ghiNhatKy(ketNoi, phienDangNhap.accountId(), "Đổi lịch hẹn", lichHenMoi.getMaLichHen(),
@@ -439,15 +542,16 @@ public class LichHenService {
     }
 
     private void kiemTraKhungGioConTrong(Connection ketNoi, String maBacSi, LocalDateTime batDau,
-                                         String maBoQua) throws SQLException {
-        LocalDateTime ketThuc = batDau.plusMinutes(THOI_LUONG_PHUT);
+                                         String maBoQua, int thoiLuong) throws SQLException {
+        LocalDateTime ketThuc = batDau.plusMinutes(thoiLuong);
 
+        lichHenDao.khoaBacSiDangLamViec(ketNoi, maBacSi);
         boolean namTrongCa = false;
         ArrayList<LocalTime[]> danhSachCa = lichHenDao.layCaLamViec(ketNoi, maBacSi, batDau.toLocalDate());
         for (LocalTime[] motCa : danhSachCa) {
             LocalDateTime batDauCa = batDau.toLocalDate().atTime(motCa[0]);
             LocalDateTime ketThucCa = batDau.toLocalDate().atTime(motCa[1]);
-            if (!batDau.isBefore(batDauCa) && !ketThuc.isAfter(ketThucCa)) {
+            if (namTrongCa(batDau, ketThuc, batDauCa, ketThucCa)) {
                 namTrongCa = true;
             }
         }
@@ -456,8 +560,8 @@ public class LichHenService {
                     + "của bác sĩ. Hãy chọn lại giờ.");
         }
 
-        int soLichChong = lichHenDao.demLichChongGio(ketNoi, maBacSi, batDau, ketThuc, THOI_LUONG_PHUT, maBoQua);
-        if (soLichChong > 0) {
+        var lichDaHen = lichHenDao.layLichCanKiemTra(ketNoi, maBacSi, batDau, ketThuc, maBoQua, true);
+        if (biChongGio(batDau, ketThuc, lichDaHen)) {
             throw new DuLieuDaThayDoiException("Khung giờ không còn trống: bác sĩ vừa có lịch hẹn khác "
                     + "trùng giờ này. Hãy chọn lại giờ.");
         }

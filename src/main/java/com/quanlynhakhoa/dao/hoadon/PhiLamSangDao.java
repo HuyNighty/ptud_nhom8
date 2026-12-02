@@ -26,11 +26,11 @@ public class PhiLamSangDao {
         try (PreparedStatement s=c.prepareStatement("""
                 SELECT k.maKeHoach FROM dbo.KeHoachDieuTri k WITH (HOLDLOCK)
                 JOIN dbo.HoSoBenhAn h WITH (HOLDLOCK) ON h.maHoSo=k.maHoSo
-                WHERE k.maPhieuKham=? AND (h.maBenhNhan<>? OR k.trangThai='DANG_THUC_HIEN'
+                WHERE k.maPhieuKham=? AND (h.maBenhNhan<>? OR k.trangThai IN ('CHO_DONG_Y','DANG_THUC_HIEN')
                 OR (k.trangThai='DA_HUY' AND EXISTS (SELECT 1 FROM dbo.ChiTietDieuTri d WITH (HOLDLOCK)
                     WHERE d.maKeHoach=k.maKeHoach AND d.trangThai='DA_THUC_HIEN'))
                 OR EXISTS (SELECT 1 FROM dbo.ChiTietDieuTri d WITH (HOLDLOCK)
-                    WHERE d.maKeHoach=k.maKeHoach AND d.trangThai='CHUA_THUC_HIEN'))
+                    WHERE d.maKeHoach=k.maKeHoach AND d.trangThai IN ('CHO_DONG_Y','CHUA_THUC_HIEN')))
                 """)) {
             s.setQueryTimeout(15);s.setString(1,visit);s.setString(2,patient);
             try(ResultSet r=s.executeQuery()){if(r.next())throw new IllegalArgumentException("Kế hoạch chưa hoàn tất hoặc cần đối soát hạng mục hủy/đã thực hiện.");}
@@ -52,7 +52,7 @@ public class PhiLamSangDao {
         }
         try(PreparedStatement s=c.prepareStatement("""
                 SELECT x.maChiTiet,x.ngayThucHien,x.ketQua,x.maNhanVienThucHien,
-                       d.maDichVu,d.tenDichVu,d.donGia,d.dangApDung,d.laCanLamSang
+                       d.maDichVu,d.tenDichVu,x.donGiaChot AS donGia,d.dangApDung,d.laCanLamSang
                 FROM dbo.ChiTietDieuTri x WITH (HOLDLOCK)
                 JOIN dbo.KeHoachDieuTri k WITH (HOLDLOCK) ON k.maKeHoach=x.maKeHoach
                 JOIN dbo.DichVu d WITH (HOLDLOCK) ON d.maDichVu=x.maDichVu
@@ -63,6 +63,9 @@ public class PhiLamSangDao {
             try(ResultSet r=s.executeQuery()){while(r.next()) {
                 if(r.getDate("ngayThucHien")==null || r.getNString("ketQua")==null || r.getString("maNhanVienThucHien")==null)
                     throw new IllegalArgumentException("Hạng mục điều trị thiếu bằng chứng thực hiện.");
+                if (r.getBigDecimal("donGia") == null)
+                    throw new IllegalArgumentException("Hạng mục " + r.getString("maChiTiet")
+                            + " chưa có đơn giá đã chốt. Cần đối soát trước khi lập hóa đơn.");
                 result.add(map(r,"DIEU_TRI",r.getString("maChiTiet")));
             }}
         }

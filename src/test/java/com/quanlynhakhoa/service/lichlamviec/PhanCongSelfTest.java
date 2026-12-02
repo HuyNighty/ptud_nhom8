@@ -30,6 +30,21 @@ public final class PhanCongSelfTest {
             db.assignments.add(ShiftJdbcDouble.assignment("OWN","NV1","CHO_HIEU_LUC"));db.assignments.add(ShiftJdbcDouble.assignment("OTHER","NV2","CHO_HIEU_LUC"));
             var mine=service.mine(day,day);check(mine.rows().size()==1&&mine.rows().getFirst().id().equals("OWN"),"cannot read another employee "+role);
             check("ACCOUNT1".equals(db.queriedAccount)&&"NV1".equals(db.queriedEmployee),"trusted association");
+            rejects(IllegalArgumentException.class, () -> service.completeTask("OWN"));
+            rejects(IllegalArgumentException.class, () -> service.startTask("OTHER"));
+            var past = ShiftJdbcDouble.assignment("PAST", "NV1", "CHO_HIEU_LUC");
+            past.put("ngayLam", java.sql.Date.valueOf(day.minusDays(1)));
+            db.assignments.add(past);
+            rejects(IllegalArgumentException.class, () -> service.startTask("PAST"));
+            service.startTask("OWN");
+            check(service.mine(day, day).rows().getFirst().trangThai().equals("DANG_THUC_HIEN"), "start read back");
+            db.failAudit = true;
+            rejects(SQLException.class, () -> service.completeTask("OWN"));
+            check(service.mine(day, day).rows().getFirst().trangThai().equals("DANG_THUC_HIEN"), "audit rollback");
+            db.failAudit = false;
+            service.completeTask("OWN");
+            check(service.mine(day, day).rows().getFirst().trangThai().equals("HOAN_THANH"), "complete read back");
+            rejects(IllegalArgumentException.class, () -> service.startTask("OWN"));
             db.linkedEmployee=null;check(service.mine(day,day).rows().isEmpty(),"missing association empty");check(!service.mine(day,day).message().isBlank(),"missing association feedback");
             s.logout();int opens=db.opens;rejects(AccessDeniedException.class,()->service.mine(day,day));rejects(AccessDeniedException.class,()->service.create("NV1","CA1",day,"task"));check(opens==db.opens,"logout before JDBC");
         }

@@ -2,6 +2,7 @@ package com.quanlynhakhoa.dao.kho.thuoc;
 
 import com.quanlynhakhoa.config.phattrien.TeamDevConnection;
 import com.quanlynhakhoa.entity.Thuoc;
+import com.quanlynhakhoa.dao.kho.quytrinh.TonKhoSql;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -23,11 +24,11 @@ public class ThuocDao {
                 SELECT maThuoc,
                        SUM(CONVERT(BIGINT, soLuongTon)) AS tongTon,
                        MIN(hanSuDung) AS hanGanNhat
-                FROM dbo.LoHang
-                WHERE maThuoc IS NOT NULL
+                FROM dbo.LoHang lk
+                WHERE maThuoc IS NOT NULL AND %s
                 GROUP BY maThuoc
             ) AS l ON l.maThuoc = t.maThuoc
-            """;
+            """.formatted(TonKhoSql.available("lk"));
 
     public List<Thuoc> timKiem(String tuKhoa) throws SQLException {
         String sql = SELECT_THUOC + """

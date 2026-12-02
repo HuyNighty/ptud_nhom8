@@ -38,7 +38,7 @@ public class LoHangService {
         }
         String expiry = hanSuDung == null || hanSuDung.isBlank() ? ThongTinLoHang.HAN_TAT_CA : hanSuDung.trim();
         if (!ThongTinLoHang.HAN_TAT_CA.equals(expiry) && !ThongTinLoHang.HAN_HET_HAN.equals(expiry)
-                && !ThongTinLoHang.HAN_CON_HAN.equals(expiry)) {
+                && !ThongTinLoHang.HAN_CON_HAN.equals(expiry) && !ThongTinLoHang.HAN_SAP_HET.equals(expiry)) {
             throw new IllegalArgumentException("Bộ lọc hạn sử dụng không hợp lệ.");
         }
         return dao.timKiem(keyword, kind, expiry);
