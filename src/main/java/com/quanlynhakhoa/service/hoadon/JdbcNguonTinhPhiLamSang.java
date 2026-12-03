@@ -10,7 +10,7 @@ import java.util.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 
-/** User-authorized contract: completed visit/plan, one unit per performed source row,
+/** Bills one unit per performed source row after the visit is concluded, using
  * agreed treatment price and current CLS catalogue price; ambiguous cross-source duplicates rejected.
  */
 public final class JdbcNguonTinhPhiLamSang implements NguonTinhPhiLamSang {
@@ -20,21 +20,7 @@ public final class JdbcNguonTinhPhiLamSang implements NguonTinhPhiLamSang {
     @Override public BanNhapHoaDon load(Connection c,String patient,String visit,boolean lock)throws SQLException {
         if(!lock || c.getAutoCommit() || c.getTransactionIsolation()!=Connection.TRANSACTION_SERIALIZABLE)
             throw new SQLException("Nguồn tính phí cần transaction SERIALIZABLE.");
-        var evidence = dao.load(c,patient,visit);
-        BanNhapHoaDon base = evidence.isEmpty() ? new BanNhapHoaDon(patient,visit,"PERFORMED_V1",List.of()) : build(patient,visit,evidence);
-        List<DongBanNhapHoaDon> lines = new ArrayList<>(base.lines());
-        StringBuilder revision = new StringBuilder(base.revision());
-        for (var thuoc : dao.thuocKeTinhPhi(c, patient, visit)) {
-            String id=thuoc.medicineId(),name=thuoc.name();
-            BigDecimal price=thuoc.unitPrice(); int quantity=thuoc.quantity();
-            if(price==null)throw new IllegalArgumentException("Thuốc "+id+" chưa có giá bán. Cập nhật giá trong Danh mục thuốc rồi tải lại hóa đơn.");
-            if(quantity<=0||price.signum()<0||price.stripTrailingZeros().scale()>0||price.precision()>18)
-                throw new IllegalArgumentException("Số lượng hoặc giá bán thuốc không hợp lệ: "+id);
-            lines.add(new DongBanNhapHoaDon(id,name,quantity,price.setScale(0),true));
-            for(String value:List.of(id,name,Integer.toString(quantity),price.toPlainString()))revision.append('|').append(value.length()).append(':').append(value);
-        }
-        if(lines.isEmpty())throw new IllegalArgumentException("Lượt khám chưa có dịch vụ hoặc thuốc được phép tính phí.");
-        return new BanNhapHoaDon(patient,visit,revision.toString(),lines);
+        return build(patient, visit, dao.load(c, patient, visit));
     }
     public static BanNhapHoaDon build(String patient,String visit,List<BangChungTinhPhi> evidence) {
         List<DongBanNhapHoaDon> lines=new ArrayList<>();

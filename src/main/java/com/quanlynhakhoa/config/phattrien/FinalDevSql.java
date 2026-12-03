@@ -60,7 +60,7 @@ public final class FinalDevSql {
         }
     }
 
-    private static void execute(Connection c, Path path) throws SQLException, IOException {
+    static void execute(Connection c, Path path) throws SQLException, IOException {
         try (var s = c.createStatement()) {
             s.setQueryTimeout(60);
             s.execute(Files.readString(path, StandardCharsets.UTF_8));

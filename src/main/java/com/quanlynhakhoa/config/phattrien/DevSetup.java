@@ -167,8 +167,9 @@ public final class DevSetup {
                 }
             }
 
-            stage = "install final integration schema and scoped grants";
+            stage = "install V9-V14 schema and scoped grants";
             try (Connection dev = DriverManager.getConnection(devUrl, adminUser, adminPassword)) {
+                FinalDevSql.execute(dev, root.resolve("sql/bootstrap/V9__create_dynamic_rbac.sql"));
                 FinalDevSql.install(dev, root, database);
             }
 

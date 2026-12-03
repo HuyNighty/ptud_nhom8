@@ -238,7 +238,7 @@ public final class HoaDonPanel extends JPanel implements com.quanlynhakhoa.confi
         for (DongChiTietHoaDon line : value.chiTiet()) modelDong.addRow(new Object[]{line.loaiHang(), line.maHang(), line.tenHienThi(), line.soLuong(), line.donGiaApDung(), line.thanhTien()});
         for (ThuocKeTinhTien medicine : value.prescribedMedicines()) {
             modelDonThuoc.addRow(new Object[]{medicine.medicineId(),medicine.name(),medicine.unit(),medicine.quantity(),
-                    medicine.unitPrice()==null?"Chưa chốt":medicine.unitPrice(),medicine.total()});
+                    medicine.unitPrice()==null?"Không tính phí":medicine.unitPrice(),medicine.total()});
         }
         GiaoDienHoaDon.tableState(tblThuocDaKe,"Lượt khám của hóa đơn chưa có thuốc được kê.");
         for (ThanhToan payment : value.thanhToan()) modelThanhToan.addRow(new Object[]{payment.maThanhToan(), payment.thoiGian(),
