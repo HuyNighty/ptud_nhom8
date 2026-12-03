@@ -154,8 +154,6 @@ public final class MainFrame extends JFrame {
         item(mnuPlanning, "Danh sách lịch hẹn", Module.APPOINTMENTS);
         item(mnuPlanning, "Lịch làm việc của tôi", Module.MY_SCHEDULE);
         item(mnuPlanning, "Phân công ca", Module.SHIFT_ASSIGNMENTS);
-        item(mnuPlanning, "Bàn giao ca", Module.SHIFT_HANDOVERS);
-        item(mnuPlanning, "Đánh giá nhân sự", Module.STAFF_REVIEWS);
         addIfNotEmpty(mnuBar, mnuPlanning);
 
         // 3. Tiếp nhận: thông tin ban đầu của bệnh nhân.
@@ -176,13 +174,7 @@ public final class MainFrame extends JFrame {
         item(mnuOperations, "Thanh toán", Module.PAYMENTS);
         item(mnuOperations, "Duyệt hủy hóa đơn", Module.INVOICE_CANCELLATIONS);
         item(mnuOperations, "Kế hoạch điều trị", Module.TREATMENT_PLANS);
-        if (phanHeDuocMo.contains(Module.INVENTORY)) {
-            if (new com.quanlynhakhoa.security.AuthorizationService(new com.quanlynhakhoa.security.RolePermissionPolicy())
-                    .can(session, com.quanlynhakhoa.enums.Quyen.INVENTORY_MANAGE)) {
-                inventoryLink(mnuOperations, "Nhập kho", "receipt");
-                inventoryLink(mnuOperations, "Xuất kho", "issue");
-            }
-        }
+        inventoryWorkflow(mnuOperations, "Nhập / xuất kho");
         addIfNotEmpty(mnuBar, mnuOperations);
 
         // 5. Tổng kết: công nợ và lịch sử thao tác.
@@ -210,6 +202,23 @@ public final class MainFrame extends JFrame {
         mniAction.addActionListener(event -> navigate(module));
         mnuMenu.add(mniAction);
         links.put(module, mniAction);
+    }
+
+    private void inventoryWorkflow(JMenu menu, String text) {
+        if (!new com.quanlynhakhoa.security.AuthorizationService(
+                new com.quanlynhakhoa.security.RolePermissionPolicy())
+                .can(session, com.quanlynhakhoa.enums.Quyen.INVENTORY_MANAGE)) return;
+        JMenuItem action = new JMenuItem(text);
+        action.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        action.setBorder(new EmptyBorder(11, 14, 11, 30));
+        action.addActionListener(event -> {
+            navigate(Module.INVENTORY);
+            JPanel page = featurePages.get(Module.INVENTORY);
+            if (page instanceof com.quanlynhakhoa.view.kho.KhoPanel inventory) {
+                inventory.openOverviewSection("workflow");
+            }
+        });
+        menu.add(action);
     }
 
     private void pending(JMenu mnuMenu, String text) {
@@ -282,12 +291,6 @@ public final class MainFrame extends JFrame {
         }
     }
 
-    private void inventoryLink(JMenu menu, String label, String context) {
-        JMenuItem link = new JMenuItem(label);
-        link.addActionListener(event -> openFromDashboard(Module.INVENTORY, context));
-        menu.add(link);
-    }
-
     private void openFromDashboard(Module module,String context) {
         navigate(module);
         JPanel page=featurePages.get(module);
@@ -344,10 +347,10 @@ public final class MainFrame extends JFrame {
             case SUPPLY_REQUESTS -> "Yêu cầu cấp phát";
             case MY_SCHEDULE -> "Lịch làm việc của tôi";
             case EMERGENCY_KIT -> "Kiểm tra hộp cấp cứu";
+            case SHIFT_HANDOVERS -> null;
+            case STAFF_REVIEWS -> null;
             case REVENUE_REPORTS -> "Thống kê doanh thu";
             case SHIFT_ASSIGNMENTS -> "Phân công ca";
-            case SHIFT_HANDOVERS -> "Bàn giao ca";
-            case STAFF_REVIEWS -> "Đánh giá nhân sự";
             case RECEPTION -> "Tiếp nhận bệnh nhân";
         };
     }

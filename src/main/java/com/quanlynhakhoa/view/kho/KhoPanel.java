@@ -4,12 +4,7 @@ import com.quanlynhakhoa.view.kho.lohang.LoHangPanel;
 import com.quanlynhakhoa.view.kho.nhacungcap.NhaCungCapPanel;
 import com.quanlynhakhoa.view.kho.thuoc.ThuocPanel;
 import com.quanlynhakhoa.view.kho.vattu.VatTuPanel;
-import com.quanlynhakhoa.enums.Quyen;
-import com.quanlynhakhoa.security.AuthorizationService;
 import com.quanlynhakhoa.security.DesktopSession;
-import com.quanlynhakhoa.security.RolePermissionPolicy;
-import com.quanlynhakhoa.view.kho.quytrinh.QuyTrinhKhoPanel;
-import javax.swing.JButton;
 import java.awt.BorderLayout;
 import java.util.Objects;
 import javax.swing.JPanel;
@@ -19,57 +14,41 @@ import javax.swing.JTabbedPane;
 public final class KhoPanel extends JPanel {
     private final DesktopSession phienDangNhap;
     private final JTabbedPane tabbedPane = new JTabbedPane();
-    private final boolean[] daKhoiTao = new boolean[4];
-    private final JPanel workflowTab = new JPanel(new BorderLayout());
-    private QuyTrinhKhoPanel workflow;
+    private final boolean[] daKhoiTao = new boolean[5];
 
     public KhoPanel(DesktopSession phienDangNhap) {
         this.phienDangNhap = Objects.requireNonNull(phienDangNhap, "phienDangNhap");
-        setLayout(new BorderLayout());
+        setLayout(new BorderLayout(0, 12));
+        setBackground(com.quanlynhakhoa.view.hethong.AppTheme.BACKGROUND);
+        setBorder(javax.swing.BorderFactory.createEmptyBorder(24, 26, 20, 26));
         tabbedPane.addTab("Thuốc", new JPanel());
         tabbedPane.addTab("Vật tư", new JPanel());
         tabbedPane.addTab("Nhà cung cấp", new JPanel());
         tabbedPane.addTab("Lô hàng", new JPanel());
-        if (new AuthorizationService(new RolePermissionPolicy()).can(phienDangNhap, Quyen.INVENTORY_MANAGE)) {
-            tabbedPane.addTab("Nhập / xuất / kiểm kê", workflowTab);
-            JPanel shortcuts = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
-            JButton receipt = new JButton("Nhập kho");
-            JButton issue = new JButton("Xuất kho");
-            receipt.addActionListener(event -> openOverviewSection("receipt"));
-            issue.addActionListener(event -> openOverviewSection("issue"));
-            shortcuts.add(receipt);
-            shortcuts.add(issue);
-            add(shortcuts, BorderLayout.NORTH);
-        }
-        add(tabbedPane, BorderLayout.CENTER);
-        tabbedPane.addChangeListener(event -> {
-            if (tabbedPane.getSelectedComponent() == workflowTab) openWorkflow();
-            else khoiTaoTab(tabbedPane.getSelectedIndex());
-        });
+        if(new com.quanlynhakhoa.security.AuthorizationService(new com.quanlynhakhoa.security.RolePermissionPolicy()).can(phienDangNhap,com.quanlynhakhoa.enums.Quyen.INVENTORY_MANAGE))
+            tabbedPane.addTab("Nhập / xuất / kiểm kê",new JPanel());
+        com.quanlynhakhoa.view.kho.KhoGiaoDien.styleTabs(tabbedPane);
+        JPanel content = new JPanel(new BorderLayout(0, 12));
+        content.setOpaque(false);
+        content.add(com.quanlynhakhoa.view.kho.KhoGiaoDien.header("Quản lý kho",
+                "Danh mục thuốc, vật tư, nhà cung cấp, lô hàng và các nghiệp vụ kho."), BorderLayout.NORTH);
+        content.add(tabbedPane, BorderLayout.CENTER);
+        add(content, BorderLayout.CENTER);
+        tabbedPane.addChangeListener(event -> khoiTaoTab(tabbedPane.getSelectedIndex()));
         khoiTaoTab(0);
     }
 
     public void openOverviewSection(String section) {
-        if (section == null) return;
-        switch (section) {
-            case "lots" -> tabbedPane.setSelectedIndex(3);
-            case "low-supply" -> tabbedPane.setSelectedIndex(1);
-            case "low" -> tabbedPane.setSelectedIndex(0);
-            case "receipt", "issue", "stocktake", "supply", "internal-return", "supplier-return" -> {
-                if (tabbedPane.indexOfComponent(workflowTab) < 0) return;
-                tabbedPane.setSelectedComponent(workflowTab);
-                openWorkflow();
-                workflow.openSection(section);
-            }
-            default -> { }
-        }
-    }
-
-    private void openWorkflow() {
-        if (workflow != null) return;
-        workflow = new QuyTrinhKhoPanel(phienDangNhap);
-        com.quanlynhakhoa.view.hethong.AppTheme.apply(workflow);
-        workflowTab.add(workflow, BorderLayout.CENTER);
+        if ("workflow".equals(section)) {
+            if (tabbedPane.getTabCount() >= 5) tabbedPane.setSelectedIndex(4);
+        } else if("lots".equals(section))tabbedPane.setSelectedIndex(3);
+        else if("supply".equals(section)||"stocktake".equals(section)){
+            if(tabbedPane.getTabCount()<5)return;
+            tabbedPane.setSelectedIndex(4);
+            if(tabbedPane.getComponentAt(4) instanceof com.quanlynhakhoa.view.kho.quytrinh.QuyTrinhKhoPanel workflow)
+                workflow.tabs().setSelectedIndex("supply".equals(section)?3:2);
+        } else if("low-supply".equals(section))tabbedPane.setSelectedIndex(1);
+        else if("low".equals(section))tabbedPane.setSelectedIndex(0);
     }
 
     private void khoiTaoTab(int chiSo) {
@@ -80,6 +59,7 @@ public final class KhoPanel extends JPanel {
             case 1 -> new VatTuPanel(phienDangNhap);
             case 2 -> new NhaCungCapPanel(phienDangNhap);
             case 3 -> new LoHangPanel(phienDangNhap);
+            case 4 -> new com.quanlynhakhoa.view.kho.quytrinh.QuyTrinhKhoPanel(phienDangNhap);
             default -> throw new IllegalArgumentException("Tab inventory không hợp lệ: " + chiSo);
         };
         com.quanlynhakhoa.view.hethong.AppTheme.apply(panel);

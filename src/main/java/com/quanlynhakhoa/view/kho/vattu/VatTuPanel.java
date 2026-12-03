@@ -4,10 +4,10 @@ import com.quanlynhakhoa.controller.kho.vattu.VatTuController;
 import com.quanlynhakhoa.entity.VatTu;
 import com.quanlynhakhoa.service.kho.vattu.VatTuService;
 import com.quanlynhakhoa.security.DesktopSession;
+import com.quanlynhakhoa.view.kho.KhoGiaoDien;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +25,6 @@ import javax.swing.table.DefaultTableModel;
 
 /** View danh mục vật tư; không chứa SQL hoặc nghiệp vụ lưu dữ liệu. */
 public final class VatTuPanel extends JPanel {
-    private static final Color NAVY = new Color(29, 61, 102);
     private static final Color MUTED = new Color(97, 115, 137);
     private static final Color BORDER = new Color(220, 231, 242);
     private static final Color BACKGROUND = new Color(245, 248, 252);
@@ -48,10 +47,6 @@ public final class VatTuPanel extends JPanel {
         setBackground(BACKGROUND);
         setBorder(new EmptyBorder(24, 26, 20, 26));
 
-        JLabel title = new JLabel("Danh mục vật tư");
-        title.setFont(new Font("SansSerif", Font.BOLD, 23));
-        title.setForeground(NAVY);
-
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8));
         toolbar.setBackground(Color.WHITE);
         toolbar.setBorder(BorderFactory.createLineBorder(BORDER));
@@ -64,7 +59,7 @@ public final class VatTuPanel extends JPanel {
 
         JPanel north = new JPanel(new BorderLayout(0, 10));
         north.setOpaque(false);
-        north.add(title, BorderLayout.NORTH);
+        north.add(KhoGiaoDien.header("Danh mục vật tư", "Tra cứu vật tư, theo dõi tồn khả dụng và quản lý thông tin danh mục."), BorderLayout.NORTH);
         north.add(toolbar, BorderLayout.SOUTH);
         add(north, BorderLayout.NORTH);
 
@@ -125,6 +120,7 @@ public final class VatTuPanel extends JPanel {
 
     public void datDangTai(boolean dangTai) {
         this.dangTai = dangTai;
+        txtTimKiem.setEnabled(!dangTai);
         btnTim.setEnabled(!dangTai);
         btnTaiLai.setEnabled(!dangTai);
         capNhatTrangThaiNut();

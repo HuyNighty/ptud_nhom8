@@ -13,13 +13,13 @@ public final class HoTroSqlKeHoachDieuTri {
         String sql = "SELECT nv.maNhanVien FROM dbo.TaiKhoan tk "
                 + "INNER JOIN dbo.NhanVien nv ON nv.maNhanVien=tk.maNhanVien "
                 + "WHERE tk.maTaiKhoan=? AND tk.trangThai='HOAT_DONG' "
-                + "AND nv.trangThai='DANG_LAM_VIEC' AND (nv.chucDanh='BS' OR tk.vaiTro='SYSTEM_ADMIN')";
+                + "AND nv.trangThai='DANG_LAM_VIEC' AND nv.chucDanh='BS' AND tk.vaiTro='DOCTOR'";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, accountId);
             statement.setQueryTimeout(10);
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) {
-                    throw new IllegalStateException("TÃ i khoáº£n cáº§n liÃªn káº¿t vá»›i bÃ¡c sÄ© Ä‘ang lÃ m viá»‡c.");
+                    throw new IllegalStateException("Tài khoản cần liên kết với bác sĩ đang làm việc để dùng kế hoạch điều trị.");
                 }
                 return result.getString(1);
             }
@@ -28,20 +28,14 @@ public final class HoTroSqlKeHoachDieuTri {
 
     public static void ghiNhatKy(Connection connection, String accountId,
                                  String action, String object, String objectId) throws SQLException {
-        ghiNhatKy(connection, accountId, action, object, objectId, null);
-    }
-
-    public static void ghiNhatKy(Connection connection, String accountId,
-                                 String action, String object, String objectId, String content) throws SQLException {
         String sql = "INSERT INTO dbo.NhatKyThaoTac "
-                + "(loaiTacNhan, maTaiKhoan, chucNang, hanhDong, ketQua, doiTuong, maDoiTuong, noiDung) "
-                + "VALUES ('ACCOUNT', ?, N'KeHoachDieuTri', ?, 'SUCCESS', ?, ?, ?)";
+                + "(loaiTacNhan, maTaiKhoan, chucNang, hanhDong, ketQua, doiTuong, maDoiTuong) "
+                + "VALUES ('ACCOUNT', ?, N'KeHoachDieuTri', ?, 'SUCCESS', ?, ?)";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, accountId);
             statement.setNString(2, action);
             statement.setString(3, object);
             statement.setString(4, objectId);
-            statement.setNString(5, content);
             statement.setQueryTimeout(10);
             if (statement.executeUpdate() != 1) {
                 throw new SQLException("Không ghi được nhật ký kế hoạch điều trị.");

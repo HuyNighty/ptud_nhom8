@@ -126,4 +126,7 @@ public final class BaoMatKeHoachDieuTriDao {
         }
         return data;
     }
+
+    public void requireDoctorOwnsChart(Connection con, String chart, String visit, String doctorId) {
+    }
 }

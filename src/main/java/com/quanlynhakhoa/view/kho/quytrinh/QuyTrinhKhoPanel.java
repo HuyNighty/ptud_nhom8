@@ -4,6 +4,8 @@ import com.quanlynhakhoa.controller.kho.quytrinh.QuyTrinhKhoController;
 import com.quanlynhakhoa.security.DesktopSession;
 import com.quanlynhakhoa.view.kho.cungung.YeuCauCungUngPanel;
 import com.quanlynhakhoa.service.kho.quytrinh.QuyTrinhKhoService;
+import com.quanlynhakhoa.view.hethong.AppTheme;
+import com.quanlynhakhoa.view.kho.KhoGiaoDien;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import javax.swing.JButton;
@@ -17,6 +19,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 
 /** Nhập, xuất và ghi nhận chênh lệch tồn kho; mọi ghi dữ liệu đi qua service. */
@@ -34,13 +37,18 @@ public final class QuyTrinhKhoPanel extends JPanel {
         QuyTrinhKhoService service = new QuyTrinhKhoService(session);
         cungUng = new YeuCauCungUngPanel(session, true);
         traNhaCungCap = new TraNhaCungCapPanel(service);
-        setLayout(new BorderLayout());
+        setLayout(new BorderLayout(0, 12));
+        setBackground(AppTheme.BACKGROUND);
+        setBorder(new EmptyBorder(24, 26, 20, 26));
         tabs.addTab("Nhập kho", phieuNhap);
         tabs.addTab("Xuất kho", phieuXuat);
         tabs.addTab("Kiểm kê / hủy hàng", kiemKe);
         tabs.addTab("Hoàn trả kho", hoanTra);
         tabs.addTab("Yêu cầu cấp phát", cungUng);
         tabs.addTab("Trả nhà cung cấp", traNhaCungCap);
+        KhoGiaoDien.styleTabs(tabs);
+        add(KhoGiaoDien.header("Nhập / xuất kho",
+                "Lập phiếu nhập, xuất, kiểm kê, hoàn trả và xử lý yêu cầu cấp phát nội bộ."), BorderLayout.NORTH);
         add(tabs, BorderLayout.CENTER);
         new QuyTrinhKhoController(this, service);
     }
@@ -100,6 +108,7 @@ public final class QuyTrinhKhoPanel extends JPanel {
             JTabbedPane sections = new JTabbedPane();
             sections.addTab("Lập phiếu", create);
             sections.addTab("Lịch sử", past);
+            KhoGiaoDien.styleTabs(sections);
             add(sections, BorderLayout.CENTER);
             add(status, BorderLayout.SOUTH);
         }
@@ -159,7 +168,11 @@ public final class QuyTrinhKhoPanel extends JPanel {
             row(form, "Ghi chú", ghiChu);
             form.add(btnLuu);
             form.add(btnLamMoi);
-            add(form, BorderLayout.NORTH);
+            JPanel north = new JPanel(new BorderLayout(0, 10));
+            north.setOpaque(false);
+            north.add(KhoGiaoDien.sectionHeader("Nhập kho", "Ghi nhận hàng nhận vào kho theo nhà cung cấp và lô."), BorderLayout.NORTH);
+            north.add(form, BorderLayout.CENTER);
+            add(north, BorderLayout.NORTH);
             add(new JScrollPane(new JTable(duLieu)), BorderLayout.CENTER);
             add(new JLabel("Một phiếu nhập ghi một lô; mã thuốc/vật tư và nhà cung cấp phải tồn tại trong danh mục."), BorderLayout.SOUTH);
         }
@@ -197,7 +210,11 @@ public final class QuyTrinhKhoPanel extends JPanel {
             row(form, "Số lượng", soLuong);
             form.add(btnLuu);
             form.add(btnLamMoi);
-            add(form, BorderLayout.NORTH);
+            JPanel north = new JPanel(new BorderLayout(0, 10));
+            north.setOpaque(false);
+            north.add(KhoGiaoDien.sectionHeader("Xuất kho", "Ghi nhận cấp phát theo lô, số lượng và người nhận."), BorderLayout.NORTH);
+            north.add(form, BorderLayout.CENTER);
+            add(north, BorderLayout.NORTH);
             add(new JScrollPane(new JTable(duLieu)), BorderLayout.CENTER);
             add(new JLabel("Tồn lô chỉ giảm nếu đủ số lượng; mỗi phiếu xuất ghi một lô."), BorderLayout.SOUTH);
         }
@@ -235,7 +252,11 @@ public final class QuyTrinhKhoPanel extends JPanel {
             form.add(btnLamMoi);
             form.add(btnDuyet);
             form.add(btnTuChoi);
-            add(form, BorderLayout.NORTH);
+            JPanel north = new JPanel(new BorderLayout(0, 10));
+            north.setOpaque(false);
+            north.add(KhoGiaoDien.sectionHeader("Kiểm kê và điều chỉnh", "Gửi chênh lệch, hàng hư hỏng hoặc hết hạn để quản lý duyệt."), BorderLayout.NORTH);
+            north.add(form, BorderLayout.CENTER);
+            add(north, BorderLayout.NORTH);
             add(new JScrollPane(table), BorderLayout.CENTER);
             add(new JLabel("Phiếu kiểm kê chờ duyệt tạm khóa lô. Người duyệt phải khác người lập."), BorderLayout.SOUTH);
         }
