@@ -40,12 +40,12 @@ public final class InvoiceMedicineSelfTest {
                 JTable table = (JTable)field.get(panel);
                 check(table.getColumnCount() == 6 && table.getRowCount() == 2, "billing-only medicine table");
                 check(table.getModel().getValueAt(0,5).equals(new BigDecimal("50000")), "priced amount displayed");
-                check(table.getModel().getValueAt(1,4).equals("Chưa chốt") && table.getModel().getValueAt(1,5) == null,
+                check(table.getModel().getValueAt(1,4).equals("Không tính phí") && table.getModel().getValueAt(1,5) == null,
                         "unpriced prescription distinguished from invoice charge");
                 check(detail.hoaDon().tongTien().equals(new BigDecimal("350000")), "no duplicate charges");
                 panel.clearDetail();check(table.getRowCount() == 0, "medicine rows cleared on invoice change");
             } catch (ReflectiveOperationException failure) { throw new RuntimeException(failure); }
         });
-        System.out.println("PASS: medicine quantities, locked prices, unknown price display and invoice totals.");
+        System.out.println("PASS: medicine quantities, locked prices, non-billed prescription display and invoice totals.");
     }
 }

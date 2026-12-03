@@ -1,67 +1,63 @@
 # Quản lý phòng khám nha khoa — Nhóm 8
 
-> Ứng dụng desktop phục vụ môn **Phát triển ứng dụng**, xây dựng bằng **Java Swing, JDBC và Microsoft SQL Server**.
->
-> **Trạng thái:** Dự án đang phát triển và tích hợp theo từng module. Các màn hình đã có mã nguồn không đồng nghĩa đã được nghiệm thu end-to-end trên mọi máy.
+Ứng dụng desktop cho môn Phát triển ứng dụng, dùng Java 21, Swing, JDBC, Microsoft SQL Server và Maven Wrapper.
 
-## 1. Giới thiệu
+## Phân hệ
 
-Hệ thống hỗ trợ quản lý các nghiệp vụ của phòng khám: nhân sự và tài khoản; bệnh nhân; lịch hẹn và tiếp nhận; hồ sơ và hàng chờ khám; danh mục dịch vụ; hóa đơn, thanh toán, công nợ; danh mục kho; và nhật ký thao tác.
+| Phân hệ | Chức năng |
+| --- | --- |
+| Quản trị và nhân sự | Tài khoản, phân quyền theo vai trò, nhật ký, hồ sơ nhân viên, lịch làm việc, phân công nhiệm vụ, bàn giao ca và đánh giá theo tháng. |
+| Bệnh nhân và lịch hẹn | Hồ sơ bệnh án, đặt lịch 30/60/90 phút, xác nhận, đổi hoặc hủy lịch, check-in, tiếp nhận có hoặc không có hẹn. |
+| Khám và điều trị | Phiếu khám, chẩn đoán, kê và in đơn thuốc, kế hoạch điều trị, ghi nhận đồng ý và giá đã chốt, kết quả điều trị, lịch tái khám. |
+| Kho | Danh mục thuốc, vật tư, nhà cung cấp và lô hàng, nhập/xuất kho, cấp phát theo FEFO, kiểm kê, trả nhà cung cấp và hộp cấp cứu. |
+| Tài chính và tổng quan | Danh mục dịch vụ, hóa đơn, thanh toán, công nợ, duyệt hủy hóa đơn, điều chỉnh khoản thu, báo cáo doanh thu và màn hình tổng quan. |
 
-**Công nghệ chính**
-
-| Thành phần | Công nghệ |
-|---|---|
-| Ngôn ngữ | Java (mức biên dịch Java 21) |
-| Giao diện | Java Swing |
-| Truy cập dữ liệu | JDBC + Microsoft SQL Server |
-| Quản lý build | Maven Wrapper (`mvnw.cmd`) |
-| Mật khẩu ứng dụng | BCrypt |
-| Kiến trúc | Java desktop; phân chia theo module và tầng View / Controller / Service / DAO |
-
-Dự án hiện tại **không sử dụng Spring Boot, Hibernate/JPA hoặc Flyway trong runtime desktop**.
-
-## 2. Các chức năng
-
-Các module sau đã được đăng ký trong `FeatureBootstrap` trên nhánh `main`:
-
-| Nhóm | Chức năng đã có màn hình tích hợp |
-|---|---|
-| Hệ thống | Tổng quan; tài khoản; nhân viên; vai trò; nhật ký thao tác |
-| Bệnh nhân | Danh sách bệnh nhân; hồ sơ bệnh án |
-| Lịch hẹn & tiếp nhận | Lịch hẹn; xác nhận lịch; tiếp nhận và check-in |
-| Khám chữa bệnh | Hàng chờ / phiếu khám |
-| Dịch vụ & tài chính | Danh mục dịch vụ; hóa đơn; thanh toán; công nợ; duyệt hủy hóa đơn |
-| Kho | Thuốc; vật tư; nhà cung cấp; lô hàng (cùng trong `InventoryPanel`) |
-
-## 3. Cấu trúc repository
+## Cấu trúc
 
 ```text
-ptud_nhom8/
-├── src/main/java/com/quanlynhakhoa/
-│   ├── App.java               # Điểm khởi động
-│   ├── nghiepvu/
-│   │   ├── benhnhan/          # Bệnh nhân và hồ sơ
-│   │   ├── lichhen/           # Lịch hẹn và tiếp nhận
-│   │   ├── phieukham/         # Hàng chờ khám
-│   │   ├── dichvu/            # Danh mục dịch vụ
-│   │   ├── hoadon/            # Hóa đơn, thanh toán, công nợ
-│   │   └── kho/               # thuoc, vattu, nhacungcap, lohang
-│   ├── quantri/               # taikhoan, nhanvien, vaitro, nhatky
-│   ├── hethong/               # xacthuc, phanquyen, dieuhuong,
-│   │                         # giaodien, tinhnang, tongquan
-│   └── hatang/                # cosodulieu, phattrien
-├── src/test/java/             # Synthetic SelfTest và test hỗ trợ
-├── sql/bootstrap/             # Các script schema V1–V5
-├── scripts/                   # Setup, chạy và kiểm thử
-├── docs/                      # Tài liệu nhóm
-├── pom.xml
-└── README.md
+src/main/java/com/quanlynhakhoa/
+├── App.java
+├── config/ và security/       # Cấu hình, xác thực, phân quyền
+├── view/ và controller/       # Giao diện Swing và điều khiển
+├── service/ và dao/           # Nghiệp vụ và truy cập SQL Server
+└── entity/, enums/ và model/  # Dữ liệu và mô hình
+src/test/java/                 # Mã kiểm thử
+sql/bootstrap/                 # Migration V1–V14
+sql/dev/                       # SQL grants cho môi trường dev
+scripts/                       # Cài đặt, cập nhật và chạy ứng dụng
+docs/                          # Tài liệu đồ án
 ```
 
-**Repository:** https://github.com/HuyNighty/ptud_nhom8  
-**Nhóm thực hiện:** Nhóm 8 - Phát triển ứng dụng.
+## Cài đặt và chạy trên Windows
 
-### IntelliJ báo `JDK "24" is missing`
+Cài JDK 21 và trỏ `JAVA_HOME` đến JDK này. Khởi động SQL Server local, bật TCP/IP trên một cổng cố định và bật SQL Authentication. Chạy các lệnh PowerShell từ thư mục gốc dự án.
 
-Dự án dùng Java 21. Trong **File → Project Structure → Project**, chọn **Project SDK = 21**, **Language level = 21**; module dùng **Project SDK**. Nếu chưa có JDK 21, dùng **Add SDK → Download JDK** để cài bản 21. Sau đó tải lại Maven project. Không cần cài JDK 24 để chạy dự án này.
+**Cài mới** khi checkout chưa có `.n08-dev.local.properties`. Dùng cổng TCP thực tế của SQL Server.
+
+```powershell
+.\scripts\setup-local.ps1 -Port 1433
+.\scripts\update-final-integration-dev.ps1 -Check
+```
+
+Nhập `CREATE` khi được hỏi để tạo database `N08Dev_…` cô lập. Setup áp dụng V1–V14, cấp quyền SQL cho ứng dụng và tạo cấu hình local. Giữ tệp cấu hình này trên máy.
+
+**Nâng cấp từ V9** khi checkout đã có cấu hình trỏ tới database dev local hiện hữu.
+
+```powershell
+.\scripts\update-final-integration-dev.ps1 -Apply
+.\scripts\update-final-integration-dev.ps1 -Check
+```
+
+`-Apply` áp dụng các migration còn thiếu theo thứ tự V10–V14 và cấp lại quyền SQL. Khi chạy lại trên V14, script bỏ qua các migration đã có. `-Check` kiểm tra schema và grants bằng kết nối ứng dụng.
+
+**Khởi động Swing**
+
+```powershell
+.\mvnw.cmd -q compile exec:java
+```
+
+## Giới hạn nghiệp vụ
+
+- Đơn thuốc dành cho bệnh nhân mua ngoài. Giá trị đơn thuốc không được cộng vào hóa đơn mới, và kho nội bộ chỉ giảm tồn khi thực hiện xuất kho.
+- Lịch hẹn chưa có quy trình đánh dấu vắng hẹn riêng. Việc xếp lịch chưa hỗ trợ sao chép lịch tuần trước.
+- Quyền ứng dụng được xác định theo vai trò cố định.

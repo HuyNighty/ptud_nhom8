@@ -1,5 +1,4 @@
-# N08 M0-CORE-02 - ONE-TIME LOCAL SQL SERVER SETUP (Docker or native, SQL Auth).
-# Starts NO containers or services; never targets existing databases or N08Dental.
+# Provisions a new database on a running local SQL Server.
 [CmdletBinding()]
 param(
     [ValidateRange(1,65535)][int]$Port = 1433,
@@ -66,7 +65,8 @@ try {
                 throw 'STOP: dependency classpath is empty. No SQL calls made by setup.'
             }
             $classPath = (Join-Path $repo 'target/classes') + ';' + $dependencies
-            & java -cp $classPath 'com.quanlynhakhoa.config.phattrien.DevSetup'
+            $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin/java.exe' } else { 'java' }
+            & $java -cp $classPath 'com.quanlynhakhoa.config.phattrien.DevSetup'
             if ($LASTEXITCODE -ne 0) {
                 throw 'STOP: DevSetup failed; SQL resources may exist. Do NOT retry automatically.'
             }
